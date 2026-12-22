@@ -9,7 +9,8 @@ Each source's terms as read, when they were read, and what the project does abou
 - **Use:** limited to personal, non-commercial use. Reproducing, distributing or making derivative works needs written permission.
 - **Scope:** the terms do not name Savant. "MLB Digital Properties" is defined to include materials on other MLB-controlled products and services, so they plausibly apply.
 - **Robots file:** `baseballsavant.mlb.com/robots.txt` has an empty `Disallow`, so it blocks nothing. That does not override the terms.
-- **What the project does:** the downloader is built and tested offline only. No pitch data has been pulled. On 2026-12-22 Athavan chose to start with the Brill and Retrosheet data, and to run a slow Savant pull only if it turns out to be needed.
+- **Decision:** on 2026-12-22 Athavan accepted the risk and approved pulling one test day and then the 2017 season, without waiting for MLB's permission. Other seasons need a separate go-ahead.
+- **What the project does:** requests one day at a time with a pause of at least 5 seconds, caches each day so it is fetched once, and stops if refused. Raw data stays private, the project is non-commercial, and Savant is credited.
 
 ## Retrosheet
 
