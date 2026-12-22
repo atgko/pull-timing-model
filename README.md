@@ -41,6 +41,15 @@ uv run pull-timing-decisions    # build one Parquet file per season, 2015 to 202
 
 Each row is a moment the manager could have pulled the starter, from the start of the second time through the order. Columns starting with `out_` are results and must never be model inputs. Columns starting with `flag_` mark starts to leave out or report separately.
 
+## Reliever ratings
+
+```powershell
+uv run pull-timing-relievers          # rate relievers and find who was rested before each game
+uv run pull-timing-relievers --tune   # compare rating settings on 2016 to 2022
+```
+
+Ratings use only earlier dates. A reliever is in the pool if he pitched in relief for the team in the last 7 days. He counts as rested unless he threw more than 20 pitches since yesterday, more than 35 in three days, or pitched on both of the last two days.
+
 ## Checking pitch counts
 
 `uv run pull-timing-reconcile 2017` compares every pitcher's pitch count and batters faced between Savant and Retrosheet. It works for 2015 to 2019, using the same file as the reproduction.
