@@ -37,7 +37,7 @@ These settle gaps found in the first draft. The sections below are updated to ma
 | Headline reliever | The average rested reliever. The reliever actually used is a secondary view |
 | Carryover cost | One headline value fixed before any team results are seen, plus a low-to-high range |
 | Published model | Multinomial logit with bootstrap intervals. Boosting is an accuracy check |
-| Data | Savant only. Retrosheet is a spot-check on a sample of games |
+| Data | Retrosheet is the base (decision points, bullpen use, lineups, score). Savant is a layer on top (fatigue signals, expected wOBA). The model is run with and without Savant to test what it adds. If Savant falls through, the first edition ships on Retrosheet |
 | Data location | Local folder outside OneDrive, set by config. Code goes to GitHub, private if needed; data does not |
 | Injury exits | Flagged by rule, with the Blue Jays' 2025 and 2026 starts checked by hand |
 | Holdout | 2024 and 2025 stay held out. Freeze, run Gate 1 once, then look at Blue Jays results |
@@ -144,15 +144,15 @@ In that article's made-up example, a 22% strikeout pitcher against a 32% strikeo
 
 ## Data sources and stats needed
 
-Everything below is free, and the core build needs only Savant. Starters, exits and relievers are derived from the pitch data. It starts with 2015 to 2025 pitch-level data, adds the finished 2026 season, and grows only if the model earns it. Talent priors and park factors are computed in-house from the Savant data, so there is no FanGraphs or Baseball Reference dependency.
+Everything below is free, and the core build uses Retrosheet as the base and Savant as a layer on top. Pitchers are matched across the two by game, side and order of appearance. It starts with 2015 to 2025 pitch-level data, adds the finished 2026 season, and grows only if the model earns it. Talent priors and park factors are computed in-house from the Savant data, so there is no FanGraphs or Baseball Reference dependency.
 
 **Sources.**
 
 | Source | Used for | Notes |
 | --- | --- | --- |
 | [Baseball Savant Statcast search and CSV](https://baseballsavant.mlb.com/csv-docs) | Pitch-level data, 2015 onward, and the base for all priors and park factors | Column definitions are in the CSV docs. Downloads are capped at 25,000 rows, so pull one day at a time and cache each pull. Call the CSV endpoint directly; [pybaseball](https://github.com/jldbc/pybaseball) is a convenience only. |
-| Retrosheet event files | Spot-check only: pitcher changes and batters faced on a sample of games | Free, with a required attribution notice wherever its data is used. See the [Retrosheet notice](https://www.retrosheet.org/notice.txt). Not joined in version one. |
-| Chadwick Bureau player register | Matching player IDs for the Retrosheet spot-check | Not needed for the core build, because Savant IDs are consistent within Savant. |
+| Retrosheet season files | The base: decision points, pitch counts, bullpen use, lineups, handedness and score | Free, with a required attribution notice wherever its data is used. See the [Retrosheet notice](https://www.retrosheet.org/notice.txt). Listed through 2026, including the postseason. Pitches are repeated when something happens mid-at-bat, so count them once. |
+| Chadwick Bureau player register | Fallback for matching player IDs | Pitchers already match by order of appearance. |
 | MLB Stats API | Optional: schedules and rosters, only if Savant leaves a gap | Free with no key, but every response carries an MLB Advanced Media copyright notice. See Risks. |
 | Not used: FanGraphs and Baseball Reference | Nothing in the core build | FanGraphs says it does not support scraping or API access, and Sports Reference says not to build tools from data scraped from its sites (both as shown in search results, not read in full). |
 
@@ -183,7 +183,7 @@ Everything below is free, and the core build needs only Savant. Starters, exits 
 
 - Reconcile pitch counts and batters faced against box scores for a sample of games
 - Confirm that missing Statcast fields (early seasons, spring-training-style gaps, tracking outages) are flagged, not silently filled
-- For the spot-check sample, check that starters, exits and relievers derived from Savant match Retrosheet
+- For every season, compare pitch counts and batters faced between Savant and Retrosheet for every pitcher. Leave out Savant's automatic balls and strikes, which nobody threw
 - Freeze a raw snapshot and a processed snapshot, with the pull date written into the filename, so results can be reproduced
 
 **Storage.** Keep raw and processed data in a local folder outside OneDrive, set by a config value, and store it as Parquet to save disk space. Code goes to GitHub; data never does.
@@ -263,7 +263,7 @@ Flagged decision points stay out of the headline averages, get their own table, 
 | Small samples per pitcher | One starter has about 30 starts a year | Lead with season and team results with intervals; single-pitcher and single-game results carry a close-call label |
 | Platoon noise | Individual splits regress heavily, so a matchup edge is easy to overstate | Regress hard, tune shrinkage on held-out seasons, drop matchup if it adds nothing |
 | Rules and era change | The three-batter minimum began in 2020, and 2020 was a short season | Flag eras, run the 2020 to 2025 seasons as a sensitivity check |
-| Data terms | Savant and the MLB Stats API fall under MLB Advanced Media terms. The notice text I found (an older copy) allows only individual, non-commercial, non-bulk use without written authorization. Retrosheet requires attribution. FanGraphs and Sports Reference discourage scraping | Use only Savant, with Retrosheet and the Chadwick register for a spot-check. One pull per season, cached and rate limited. Publish results and code, not raw data. Stay non-commercial. Read the current terms and log them. This is a risk assessment, not legal advice |
+| Data terms | Savant and the MLB Stats API fall under MLB Advanced Media terms. The notice text I found (an older copy) allows only individual, non-commercial, non-bulk use without written authorization. Retrosheet requires attribution. FanGraphs and Sports Reference discourage scraping | Retrosheet is the base and Savant is a layer. MLB's current terms prohibit automated collection; Athavan accepted that risk on December 22, 2026. Pull slowly, stop if refused, keep raw data private and credit Savant. One pull per season, cached and rate limited. Publish results and code, not raw data. Stay non-commercial. Read the current terms and log them. This is a risk assessment, not legal advice |
 | Tooling fragility | pybaseball scrapes sites, has had 403 errors on FanGraphs calls, and its updates lag | Call the Savant CSV endpoint directly, cache every pull, freeze a snapshot |
 | Live or automated feed | Highest terms risk and the largest build | Not planned. Revisit only after both gates and a clean terms check |
 | First edition (Blue Jays case study) by mid February, with March as the outer limit | Work starts December 22, so the original January target no longer fits the full version | Use the checkpoints below; fall back to the smaller version if the pipeline runs late |
@@ -330,7 +330,7 @@ Version one is the Blue Jays case study, built on a league-wide model fitted to 
 
 | Piece | Full version (hours) | Smaller version (hours) |
 | --- | --- | --- |
-| Data setup: Savant daily pulls with caching, Retrosheet spot-check | 8 to 10 | 8 to 10 |
+| Data setup: Savant daily pulls with caching, Retrosheet season files | 8 to 10 | 8 to 10 |
 | Reproduce the 2017 numbers from Brill, Deshpande and Wyner (their code and data are public) | 6 to 8 | 6 to 8 |
 | Decision-point dataset, priors and context flags | 8 to 10 | 8 to 10 |
 | Finigan-style pulled versus not-pulled comparison | 8 to 10 | 0 |
@@ -342,7 +342,7 @@ Version one is the Blue Jays case study, built on a league-wide model fitted to 
 
 The smaller version publishes a reproduction plus the Blue Jays case study, and says plainly that the pulled versus not-pulled comparison is left for a later edition. Its claim is smaller, not weaker.
 
-**Checkpoint at hour 15: pipeline and reproduction.** The daily Savant pull runs with caching, derived pitcher changes match the Retrosheet spot-check, and the 2017 results from Brill, Deshpande and Wyner are reproduced: about 13.4 wOBA points from the first to the second time through the order (95% interval 7.8 to 19.0) and about 12.5 from the second to the third (6.0 to 18.7). The reproduction passes if the estimates land inside those intervals. Past roughly 22 hours without it, switch to the smaller version.
+**Checkpoint at hour 15: pipeline and reproduction.** The daily Savant pull runs with caching, pitcher changes and pitch counts match Retrosheet, and the 2017 results from Brill, Deshpande and Wyner are reproduced: about 13.4 wOBA points from the first to the second time through the order (95% interval 7.8 to 19.0) and about 12.5 from the second to the third (6.0 to 18.7). The reproduction passes if the estimates land inside those intervals. Past roughly 22 hours without it, switch to the smaller version.
 
 **Gate 1: model validated.** Every success criterion in the research questions section is met on the held-out 2024 and 2025 seasons: the model beats the baselines, the calibration slope is between 0.9 and 1.1, and the model card is written. Split-half repeatability is reported alongside but does not block. Pass marks are paired and relative, because plate-appearance models barely beat base rates (Brill, Deshpande and Wyner's cross-entropy was 1.035 against 1.042 for base rates). The smaller version is judged on the baseline comparison and calibration only. If the gate isn't met, publish the finding as it is (a null result is a result) or rescope. No report is built on a model that failed.
 
