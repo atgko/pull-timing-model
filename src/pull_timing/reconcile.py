@@ -6,7 +6,9 @@ Both sources need a correction first:
 - Savant lists automatic balls and strikes, such as the four in an intentional walk since 2017,
   that nobody threw.
 
-Pitchers are matched by game, side and order of appearance, so no shared player ID is needed.
+Games are paired by the surnames of the pitchers who appeared, because Savant's game IDs do not
+follow playing order in doubleheaders. Pitchers are then matched by side and order of appearance,
+so no shared player ID is needed.
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet.
 Interested parties may contact Retrosheet at "www.retrosheet.org".
@@ -29,7 +31,7 @@ RETROSHEET_TO_SAVANT = {
 }  # fmt: skip
 NOT_THROWN = "[^A-Z]|[ANV]"  # pickoffs and notes, then automatic strikes, no pitch, automatic balls
 AUTOMATIC = ["automatic_ball", "automatic_strike"]
-APPEARANCE = ["date", "home", "game_number", "bottom", "order"]
+APPEARANCE = ["game", "bottom", "order"]
 
 
 def with_order(frame: pl.DataFrame, game: str, sort: str) -> pl.DataFrame:
@@ -68,10 +70,7 @@ def retrosheet_counts(source: Path, year: int) -> pl.DataFrame:
         pl.when(repeated).then(0).otherwise(pl.col("sequence").str.len_chars()).alias("pitches"),
         pl.col("finished").cast(pl.Int64).alias("batters"),
     )
-    return with_order(counted, "game", "row_idx").with_columns(
-        # The last character is 0 for a single game, or 1 and 2 for a doubleheader.
-        pl.col("game").str.slice(-1).replace("0", "1").cast(pl.Int64).alias("game_number")
-    )
+    return with_order(counted, "game", "row_idx")
 
 
 def savant_counts(pitches: pl.DataFrame) -> pl.DataFrame:
@@ -79,14 +78,6 @@ def savant_counts(pitches: pl.DataFrame) -> pl.DataFrame:
     not_thrown = pl.col("description").is_in(AUTOMATIC)
     final_pitch = pl.col("pitch_number") == pl.col("pitch_number").max().over(
         "game_pk", "at_bat_number"
-    )
-    games = (
-        pitches.select("game_date", "home_team", "game_pk")
-        .unique()
-        .with_columns(
-            pl.col("game_pk").rank("ordinal").over("game_date", "home_team").alias("game_number")
-        )
-        .select("game_pk", pl.col("game_number").cast(pl.Int64))
     )
     counted = pitches.with_columns(
         pl.col("game_date").alias("date"),
@@ -97,12 +88,37 @@ def savant_counts(pitches: pl.DataFrame) -> pl.DataFrame:
         (final_pitch & (result.is_not_null())).cast(pl.Int64).alias("batters"),
         (pl.col("at_bat_number") * 100 + pl.col("pitch_number")).alias("position"),
     )
-    return with_order(counted, "game_pk", "position").join(games, on="game_pk")
+    return with_order(counted, "game_pk", "position")
+
+
+def surname(name: pl.Expr) -> pl.Expr:
+    """Comparable surname from either "Last, First" or "First Last"."""
+    last = pl.when(name.str.contains(",")).then(name.str.extract(r"^([^,]+),")).otherwise(
+        name.str.extract(r"^\S+\s+(.+)$")
+    )  # fmt: skip
+    plain = last.str.normalize("NFKD").str.to_lowercase().str.replace_all(r"[^a-z ]", "")
+    return plain.str.replace(r" (jr|sr|ii|iii)$", "")
+
+
+def pair_games(savant: pl.DataFrame, retrosheet: pl.DataFrame) -> pl.DataFrame:
+    """The Retrosheet game that shares the most pitchers with each Savant game."""
+    keys = ["date", "home", "bottom", "surname"]
+    left = savant.with_columns(surname(pl.col("name")).alias("surname"))
+    right = retrosheet.with_columns(surname(pl.col("name")).alias("surname"))
+    return (
+        left.join(right.select(*keys, "game"), on=keys)
+        .group_by("game_pk", "game")
+        .len()
+        .sort("len", "game", descending=[True, False])
+        .unique("game_pk", keep="first", maintain_order=True)
+        .select("game_pk", "game")
+    )
 
 
 def compare(savant: pl.DataFrame, retrosheet: pl.DataFrame) -> pl.DataFrame:
     """One row per pitching appearance, with a null on the side where it is missing."""
-    return savant.join(retrosheet, on=APPEARANCE, how="full", coalesce=True, suffix="_retro")
+    paired = savant.join(pair_games(savant, retrosheet), on="game_pk", how="left")
+    return paired.join(retrosheet, on=APPEARANCE, how="full", coalesce=True, suffix="_retro")
 
 
 def load_savant(year: int) -> pl.DataFrame:

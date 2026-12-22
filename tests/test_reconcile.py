@@ -15,15 +15,18 @@ RETRO_COLUMNS = ["row_idx", "GAME_ID", "DATE", "YEAR", "INNING", "BAT_HOME_IND",
 def retro_csv(tmp_path):
     game = ("OAK201704030", "2017-04-03", 2017, 1, 0)
     rows = [
-        (1, *game, "a", "Ace", "TRUE", "CBX"),
-        (2, *game, "a", "Ace", "FALSE", "C1B"),  # runner steals after two pitches
-        (3, *game, "a", "Ace", "TRUE", "C1B.SX"),  # the same two pitches, then two more
-        (4, *game, "a", "Ace", "TRUE", "VVVV"),  # intentional walk with nothing thrown
-        (5, *game, "b", "Reliever", "FALSE", "BB"),  # inning ends with a caught stealing
+        (1, *game, "a", "José Ace", "TRUE", "CBX"),
+        (2, *game, "a", "José Ace", "FALSE", "C1B"),  # runner steals after two pitches
+        (3, *game, "a", "José Ace", "TRUE", "C1B.SX"),  # the same two pitches, then two more
+        (4, *game, "a", "José Ace", "TRUE", "VVVV"),  # intentional walk with nothing thrown
+        (5, *game, "b", "Bo Reliever Jr.", "FALSE", "BB"),  # inning ends with a caught stealing
     ]
     path = tmp_path / "retro.csv"
     pl.DataFrame(rows, schema=RETRO_COLUMNS, orient="row").write_csv(path)
     return path
+
+
+NAMES = {"1": "Ace, Jose", "2": "Reliever, Bo"}
 
 
 def savant_pitches():
@@ -34,7 +37,7 @@ def savant_pitches():
         ("2", 4, ["ball", "ball"], None),
     ]
     rows = [
-        ("2017-04-03", "ATH", 77, "Top", pitcher, pitcher, at_bat, number, description,
+        ("2017-04-03", "ATH", 77, "Top", pitcher, NAMES[pitcher], at_bat, number, description,
          event if number == len(pitches) else None)
         for pitcher, at_bat, pitches, event in plan
         for number, description in enumerate(pitches, 1)
@@ -64,10 +67,20 @@ def test_sources_match_by_order_of_appearance(retro_csv):
     assert table.filter(pl.col("pitches") != pl.col("pitches_retro")).is_empty()
 
 
-def test_doubleheader_games_are_kept_apart():
-    second = savant_pitches().with_columns(pl.lit(78, pl.Int64).alias("game_pk"))
-    counts = reconcile.savant_counts(pl.concat([savant_pitches(), second]))
-    assert sorted(counts["game_number"].to_list()) == [1, 1, 2, 2]
+def test_doubleheader_is_paired_by_pitchers_not_by_game_id():
+    def games(key, first, second):
+        rows = [("2017-04-03", "ATH", game, True, name, name, count, 1, 1, 1)
+                for game, name, count in (first, second)]  # fmt: skip
+        names = ["date", "home", key, "bottom", "pitcher", "name", "pitches", "batters", "first",
+                 "order"]  # fmt: skip
+        return pl.DataFrame(rows, schema=names, orient="row")
+
+    table = reconcile.compare(
+        games("game_pk", (1, "Late, Al", 50), (2, "Early, Ed", 90)),
+        games("game", ("g1", "Ed Early", 90), ("g2", "Al Late", 50)),
+    )
+    assert table.height == 2
+    assert (table["pitches"] == table["pitches_retro"]).all()
 
 
 def test_command_reports_agreement(retro_csv, tmp_path, monkeypatch, capsys):
