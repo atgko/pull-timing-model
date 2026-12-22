@@ -22,7 +22,7 @@ The numbers are the rise in expected wOBA points for an average hitter on the ro
 ## Differences from the paper
 
 - They sampled the full model with Stan. We use a normal approximation around the best fit, with the positive-slope rule applied. In a check on 300 draws, reweighting to the exact likelihood moved the estimates by less than 0.1 points.
-- Our intervals are about 20% to 25% wider than theirs. We have not found out why.
+- Our intervals are wider than theirs, by about 23% for the first step and 16% for the second. We have not found out why.
 - Bootstrap intervals resample whole starts, 200 times.
 
 ## Sources
