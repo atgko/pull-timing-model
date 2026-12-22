@@ -13,6 +13,7 @@ pull-timing-reconcile = "pull_timing.reconcile:main"
 pull-timing-retrosheet = "pull_timing.retrosheet:main"
 pull-timing-decisions = "pull_timing.decisions:main"
 pull-timing-relievers = "pull_timing.relievers:main"
+pull-timing-baselines = "pull_timing.baselines:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6"]

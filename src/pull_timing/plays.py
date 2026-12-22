@@ -14,7 +14,7 @@ from pull_timing.retrosheet import season_file
 
 SIDE = ["gid", "pitteam"]
 LINEUP = [f"l{slot}" for slot in range(1, 10)]
-TEXT = ["gid", "date", "gametype", "batteam", "pitteam", "batter", "pitcher", "event",
+TEXT = ["gid", "date", "gametype", "batteam", "pitteam", "batter", "bat_f", "pitcher", "event",
         "br1_pre", "br2_pre", "br3_pre", *LINEUP]  # fmt: skip
 NUMBERS = ["pn", "inning", "vis_home", "lp", "nump", "pa", "outs_pre", "outs_post", "score_v",
            "score_h", "runs", "single", "double", "triple", "hr", "walk", "iw", "hbp", "sh",

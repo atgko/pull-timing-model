@@ -50,6 +50,15 @@ uv run pull-timing-relievers --tune   # compare rating settings on 2016 to 2022
 
 Ratings use only earlier dates. A reliever is in the pool if he pitched in relief for the team in the last 7 days. He counts as rested unless he threw more than 20 pitches since yesterday, more than 35 in three days, or pitched on both of the last two days.
 
+## Baselines
+
+```powershell
+uv run pull-timing-baselines          # fit on 2015 to 2022, score on 2023
+uv run pull-timing-baselines --tune   # compare talent settings on 2016 to 2022
+```
+
+Needs the decision-point dataset. Held-out seasons are never loaded. Results are in [docs/baselines-2023.md](docs/baselines-2023.md).
+
 ## Checking pitch counts
 
 `uv run pull-timing-reconcile 2017` compares every pitcher's pitch count and batters faced between Savant and Retrosheet. It works for 2015 to 2019, using the same file as the reproduction.

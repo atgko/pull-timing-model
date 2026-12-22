@@ -13,6 +13,7 @@ from pathlib import Path
 
 import polars as pl
 
+from pull_timing import talent
 from pull_timing.config import data_dir
 from pull_timing.plays import SIDE, clean_plays, pitching_lines, plate_appearances, read_table
 from pull_timing.retrosheet import FIRST_YEAR, LAST_YEAR
@@ -20,8 +21,6 @@ from pull_timing.retrosheet import FIRST_YEAR, LAST_YEAR
 # Chosen on 2016 to 2022 by predicting each reliever's next outing. See tune().
 SHRINKAGE = 300.0  # plate appearances of average performance mixed into every rating
 SEASON_DECAY = 0.55  # weight kept by evidence each time a season passes
-LEAGUE_WEIGHT = 5_000.0  # plate appearances of last season's average mixed into this season's
-TUNING_YEARS = (2016, 2022)
 
 # From 2015 to 2022 use: 91% of relievers used had also pitched in the previous 7 days, and
 # managers' use of a reliever falls steeply beyond the limits below.
@@ -51,91 +50,22 @@ def load_outings(root: Path, year: int) -> pl.DataFrame:
     )
 
 
-def league_level(outings: pl.DataFrame) -> pl.DataFrame:
-    """Average wOBA by role before each date, starting from last season's average."""
-    totals = outings.group_by("season", "relief").agg(pl.col("woba_sum", "n").sum())
-    last = totals.select(
-        (pl.col("season") + 1).alias("season"), "relief",
-        (pl.col("woba_sum") / pl.col("n")).alias("last_level"),
-    )  # fmt: skip
-    own = totals.select("season", "relief", (pl.col("woba_sum") / pl.col("n")).alias("own"))
-    daily = (
-        outings.group_by("season", "relief", "date")
-        .agg(pl.col("woba_sum", "n").sum())
-        .sort("date")
-        .join(last, on=["season", "relief"], how="left")
-        .join(own, on=["season", "relief"])
-        # The first season has no earlier one. It only supplies history, so its own average is used.
-        .with_columns(pl.coalesce("last_level", "own").alias("start"))
-    )
-    keys = ["season", "relief"]
-    seen_sum = pl.col("woba_sum").cum_sum().over(keys) - pl.col("woba_sum")
-    seen_n = pl.col("n").cum_sum().over(keys) - pl.col("n")
-    return daily.select(
-        *keys, "date",
-        ((seen_sum + LEAGUE_WEIGHT * pl.col("start")) / (seen_n + LEAGUE_WEIGHT)).alias("level"),
-    )  # fmt: skip
-
-
-def evidence(outings: pl.DataFrame, decay: float) -> pl.DataFrame:
-    """Each pitcher's running evidence after every date: weight and gap from league average.
-
-    Starts and relief outings are each compared with their own role's average, so a starter
-    moving to the bullpen brings his record without the starter's harder job counting against
-    him.
-    """
-    first = outings["season"].min()
-    fade = decay ** (pl.col("season") - first)  # dividing by this lets one running total do it
-    daily = (
-        outings.join(league_level(outings), on=["season", "relief", "date"])
-        .with_columns((pl.col("woba_sum") - pl.col("n") * pl.col("level")).alias("gap"))
-        .group_by("pitcher", "season", "date")
-        .agg(pl.col("gap", "n").sum())
-        .sort("date")
-    )
-    return daily.select(
-        "pitcher", "date",
-        (pl.col("gap") / fade).cum_sum().over("pitcher").alias("gap_total"),
-        (pl.col("n") / fade).cum_sum().over("pitcher").alias("n_total"),
-    )  # fmt: skip
+def as_players(outings: pl.DataFrame) -> pl.DataFrame:
+    return outings.rename({"pitcher": "player", "relief": "role"})
 
 
 def rate(targets: pl.DataFrame, outings: pl.DataFrame, shrinkage: float = SHRINKAGE,
          decay: float = SEASON_DECAY) -> pl.DataFrame:  # fmt: skip
-    """Add a rating to rows of pitcher, date and season, from strictly earlier dates."""
-    first = outings["season"].min()
-    fade = decay ** (pl.col("season") - first)
-    level = league_level(outings).filter(pl.col("relief")).select("date", "level").sort("date")
-    return (
-        targets.sort("date")
-        .join_asof(evidence(outings, decay).sort("date"), on="date", by="pitcher",
-                   strategy="backward", allow_exact_matches=False, check_sortedness=False)
-        .join_asof(level, on="date", strategy="backward")
-        .with_columns(pl.col("gap_total", "n_total").fill_null(0.0) * fade)
-        .with_columns(
-            (pl.col("level") + pl.col("gap_total") / (pl.col("n_total") + shrinkage))
-            .alias("rating"),
-            pl.col("n_total").alias("rating_evidence"),
-        )
-        .drop("gap_total", "n_total")
-    )  # fmt: skip
+    """Add a relief rating to rows of pitcher, date and season, from strictly earlier dates."""
+    players = targets.rename({"pitcher": "player"}).with_columns(pl.lit(True).alias("role"))
+    rated = talent.rate(players, as_players(outings), shrinkage, decay)
+    return rated.rename({"player": "pitcher"}).drop("role")
 
 
 def tune(outings: pl.DataFrame, shrinkages: Sequence[float], decays: Sequence[float]
          ) -> pl.DataFrame:  # fmt: skip
     """Error in predicting relief outings in the tuning years, lowest first."""
-    target = outings.filter(
-        pl.col("relief"), pl.col("n") > 0, pl.col("season").is_between(*TUNING_YEARS),
-        pl.col("gid").is_not_null(),
-    )  # fmt: skip
-    rows = []
-    for decay in decays:
-        for shrinkage in shrinkages:
-            rated = rate(target, outings, shrinkage, decay)
-            miss = pl.col("woba_sum") / pl.col("n") - pl.col("rating")
-            error = rated.select((pl.col("n") * miss**2).sum() / pl.col("n").sum()).item()
-            rows.append({"shrinkage": shrinkage, "decay": decay, "error": error})
-    return pl.DataFrame(rows).sort("error")
+    return talent.tune(as_players(outings), True, shrinkages, decays)
 
 
 def bullpen_pool(outings: pl.DataFrame) -> pl.DataFrame:
@@ -201,13 +131,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--tune", action="store_true", help="compare rating settings and stop")
     args = parser.parse_args(argv)
     root = data_dir()
-    last = TUNING_YEARS[1] if args.tune else args.last
+    last = talent.TUNING_YEARS[1] if args.tune else args.last
     outings = pl.concat(load_outings(root, year) for year in range(args.first, last + 1))
     if args.tune:
         print(tune(outings, (100, 200, 300, 400, 600, 900), (0.4, 0.55, 0.7, 0.85, 1.0)))
         return 0
     pool = rate(bullpen_pool(outings), outings)
-    level = league_level(outings).filter(pl.col("relief")).select("date", "level").sort("date")
+    level = (
+        talent.league_level(as_players(outings)).filter(pl.col("role"))
+        .select("date", "level").sort("date")
+    )  # fmt: skip
     games = (
         outings.select(*SIDE, "date", "season").unique().sort("date")
         .join_asof(level, on="date", strategy="backward")
