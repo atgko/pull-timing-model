@@ -27,3 +27,11 @@ uv run pull-timing-savant status
 ```
 
 Requests run one at a time with a pause between them. Finished days are cached, so a stopped run resumes where it left off.
+
+## Reproducing the 2017 result
+
+`uv run pull-timing-reproduce` compares our estimates with Brill, Deshpande and Wyner (2023). It needs `retro_final_PA_1990-2020d.csv` (1.3 GB) from [their repository](https://github.com/snoopryan123/TTO_) in `raw/brill` inside the data folder. The result and its limits are in [docs/reproduction-2017.md](docs/reproduction-2017.md).
+
+## Data notice
+
+The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
