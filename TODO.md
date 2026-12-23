@@ -1,32 +1,35 @@
 # TODO
 
-What's next on the model, in order. Last updated 2026-12-22, evening.
+What's next on the model, in order. Last updated 2026-12-23.
 
 - Website tasks: `Portfolio Site Backlog.md` in the Obsidian vault
 - What happened and why: `Dev Log/` in the vault
 - Rules for modeling choices: the [PRD](Pull-Timing%20Model%20PRD.md)
 
+## Decided 2026-12-23
+
+- **Hidden form:** report teams against the league average only. No claim that managers as a group are early or late.
+- **Gate 1:** the pass marks stay as they are.
+- **Projecting past the exit:** up to 6 batters, no extra fatigue.
+- **Exits:** leave out injuries and ejections.
+
 ## Needs your review
 
 Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing has been calculated from real starts, so these choices are still blind.
 
-- [ ] **1. The planted-effect test failed 2 of 5 cases.** If managers can see a starter's form that day, the model calls them about 1.4 batters too early. Choose one:
-  - **Recommended:** report teams against the league average only, and don't claim managers as a group are early or late
-  - Try to correct for it first (adds time, may not work)
-  - Rescope to the prediction result and the reproduction
-
-  See [docs/planted-effects.md](docs/planted-effects.md).
-- [ ] **2. Near miss at Gate 1.** On 2023 the model beat every baseline, but its lead over "third time through" just misses being clear of zero (0.26 ± 0.28), and its calibration slope is 0.80 against a floor of 0.9. Across four earlier seasons it clears both (0.38 ± 0.15, slope 0.95). Decide now what happens if 2024 and 2025 land just outside. **Recommended:** keep the pass marks, judge both seasons together, and publish a near miss as a near miss. See [docs/outcome-model-2023.md](docs/outcome-model-2023.md).
-- [ ] **3. Bullpen cost.** Proposed: 0.02 runs, shown from 0 to 0.05. See [docs/bullpen-cost-evidence.md](docs/bullpen-cost-evidence.md).
-- [ ] **4. Projecting past the exit.** Proposed: up to 6 batters, with the pitch count growing at his own pace and no extra fatigue. The model sees almost no harm in high pitch counts, so this is kind to starters.
-- [ ] **5. Blue Jays exits.** Confirm the 6 starts to leave out and the 4 judgment calls in [docs/jays-exits.md](docs/jays-exits.md). 19 more have not been looked up.
+- [ ] **1. If Gate 1 is missed:** proposed: publish the result as it is, then treat any rework as version 2 and test it on a season not used yet
+- [ ] **2. Bullpen cost:** 0.02 runs, shown from 0 to 0.05. This is the cost to tomorrow's bullpen, separate from runs scored today. See [docs/bullpen-cost-evidence.md](docs/bullpen-cost-evidence.md).
+- [ ] **3. Actual runs:** proposed: show them beside the score, not in it
+- [ ] **4. Bullpen days:** proposed: leave out a start when most of his last five appearances that season were in relief and none passed 59 pitches. The current rule misses about 70 to 110 of these in a full season.
+- [ ] **5. Four Blue Jays judgment calls** in [docs/jays-exits.md](docs/jays-exits.md). Proposed: keep them in and show results both ways.
 - [ ] **6. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
 - [ ] **7. What counts as a result worth writing about,** including a null result
 
 ## Pick up here
 
 - [ ] **Fix the intervals.** Use more refits, handle the first-crossing problem, and include uncertainty in each pitcher's true talent
-- [ ] **Deal with form,** depending on your answer to 1, then rerun the planted-effect test until it passes
+- [ ] **Estimate how much form matters:** does a starter's day so far predict his next batters, in 2015 to 2022?
+- [ ] **Rerun the planted-effect test on team comparisons,** including teams that read form better than others. See [docs/planted-effects.md](docs/planted-effects.md).
 - [ ] **Sensitivity checks:** one-batter window, cost range, reliever actually used, regression strength
 - [ ] **Apply the confirmed Blue Jays exits** to the data
 - [ ] **Pulled versus not-pulled comparison** (full version only). Held back because it would hint at league results before the bullpen cost is set.
