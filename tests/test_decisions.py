@@ -136,6 +136,22 @@ def test_flags_openers_and_short_starts_before_a_long_absence():
     assert history["flag_opener"].to_list() == [False, True, False]
 
 
+@pytest.mark.parametrize(
+    ("before", "expected"),
+    [
+        ([(2, 20), (2, 25), (2, 15)], True),  # a reliever starting
+        ([(2, 20), (2, 60), (2, 15)], False),  # stretched out to 60 pitches
+        ([(1, 40), (2, 25)], False),  # half his recent work was starts
+        ([(1, 90), (2, 20), (2, 20), (2, 20), (2, 20), (2, 20)], True),  # old starts forgotten
+        ([], False),  # first appearance of the season
+    ],
+)
+def test_bullpen_day_uses_only_work_before_the_start(before, expected):
+    lines = [line(day, "arm", order, thrown) for day, (order, thrown) in enumerate(before, 1)]
+    history = decisions.pitcher_history(pl.DataFrame([*lines, line(20, "arm", 1, 95)]))
+    assert history.sort("starts_before")["flag_bullpen_day"].to_list()[-1] is expected
+
+
 def test_bullpen_counts_recent_days_and_first_game_of_doubleheader():
     lines = pl.DataFrame([
         line(1, "a", 1, 90), line(1, "arm", 2, 40),

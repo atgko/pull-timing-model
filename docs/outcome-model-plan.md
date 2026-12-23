@@ -10,3 +10,11 @@ Written 2026-12-22, before any version of the model was fitted. Results go in `o
 - **Pass mark:** lower squared wOBA error per window than every baseline on 2023, with a paired 95% interval that excludes zero. The baselines get park and home or road too.
 - **Velocity:** added on top of the finished model using 2017 only, then scored on 2023. Kept only if 2023 improves.
 - **Boosting:** a check on accuracy left behind. It is never published.
+
+## Added 2026-12-23, before fitting: the day so far
+
+The form check on 2015 to 2022 showed that a starter's surprise early in a start carries over to later batters. That is a possible route for selection bias, because managers react to the same results. A new block goes on trial:
+
+- **One input:** the starter's results so far that day against what the model expected of him, in wOBA per batter, pulled toward zero as if he had also faced 240 average batters. The 240 comes from the form check, not from tuning.
+- **Same keep rule** as the other blocks.
+- **Off by default.** The PRD says results so far are weak evidence and leaves them out, so using this block needs Athavan's approval even if it passes.

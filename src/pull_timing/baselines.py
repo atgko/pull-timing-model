@@ -39,7 +39,7 @@ STARTER_SHRINKAGE, STARTER_DECAY = 300.0, 0.55
 BATTER_SHRINKAGE, BATTER_DECAY = 300.0, 0.7
 
 EXCLUDE = ["flag_opener", "flag_long_absence", "flag_mid_batter_exit", "flag_suspended_exit",
-           "flag_ejected",           "flag_extra_innings"]  # fmt: skip
+           "flag_ejected", "flag_extra_innings", "flag_bullpen_day"]  # fmt: skip
 KNOWN = ["starter_gap", "batter_gap", "pitcher_batting", "park", "home_batting"]
 DECISION_COLUMNS = [
     "season", "date", "gametype", *SIDE, "pa_number", "site", "vis_home", "lp", "inning", "starter",
