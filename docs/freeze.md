@@ -1,6 +1,6 @@
 # Freeze: what is fixed before any real result is seen
 
-**Status: proposed, waiting for Athavan.** Once agreed, nothing below changes for this edition.
+**Status: agreed by Athavan on 2026-12-23, before any real result was seen.** Nothing below changes for this edition.
 
 ## Fixed
 - **Model:** starter and reliever models fitted on 2015 to 2022, with the inputs in the [model card](model-card.md).
@@ -9,7 +9,7 @@
 - **Teams:** the A's count as one team before and after leaving Oakland.
 - **Gate 1:** run once on 2024 and 2025 together. It passes if the model beats all three pull rules with a 95% interval clear of zero and the slope is between 0.9 and 1.1. A miss is published.
 
-## What counts as a result (proposed)
+## What counts as a result
 1. **A team is called early or late only if its 2015 to 2025 range excludes the league average.** Being just outside is called close.
 2. **Expect about one or two false alarms** among 30 teams, and say so next to the chart.
 3. **The Blue Jays are reported whatever they show,** 2026 beside 2015 to 2025.
