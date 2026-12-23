@@ -1,6 +1,6 @@
 # Pull-Timing Model
 
-A model that judges whether MLB managers pull starting pitchers too early or too late, reported as "batters early or late" with an uncertainty range. It starts with the Blue Jays and covers all 30 teams, released as a season-end "Wrapped" style report.
+A model of when MLB managers pull their starting pitchers. It reports which teams pull earlier or later than the average manager would in the same spots, and what that timing cost in expected runs, each with an uncertainty range. It starts with the Blue Jays and covers all 30 teams, released as a season-end "Wrapped" style report.
 
 Status: the outcome model is built and scored on 2023. It is not validated yet, and no team results have been produced.
 
@@ -64,13 +64,14 @@ Needs the decision-point dataset. Held-out seasons are never loaded. Results are
 ```powershell
 uv run pull-timing-outcome           # fit on 2015 to 2022, score on 2023
 uv run pull-timing-outcome --trial   # test handedness and bullpen state
+uv run pull-timing-hooks             # check the average-manager model, shows no team
 ```
 
 Needs the decision points and reliever ratings. Held-out seasons are never loaded. Results are in [docs/outcome-model-2023.md](docs/outcome-model-2023.md).
 
 ## Planted-effect test
 
-`uv run pull-timing-planted --cost 0.02 --cap 6` simulates leagues where teams have known pull-timing habits and checks that the pipeline finds them. Both settings are required on purpose. It passes in part: see [docs/planted-effects.md](docs/planted-effects.md).
+`uv run pull-timing-planted --cost 0.02 --cap 6` simulates leagues where teams have known pull-timing habits and checks that the pipeline finds them. Both settings are required on purpose. Comparing exits with the average manager finds them. Runs lost to timing is only a rough guide. See [docs/planted-effects.md](docs/planted-effects.md).
 
 ## Checking pitch counts
 

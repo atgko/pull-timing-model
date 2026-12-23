@@ -17,4 +17,4 @@ The form check on 2015 to 2022 showed that a starter's surprise early in a start
 
 - **One input:** the starter's results so far that day against what the model expected of him, in wOBA per batter, pulled toward zero as if he had also faced 240 average batters. The 240 comes from the form check, not from tuning.
 - **Same keep rule** as the other blocks.
-- **Off by default.** The PRD says results so far are weak evidence and leaves them out, so using this block needs Athavan's approval even if it passes.
+- **Off by default.** The PRD says results so far are weak evidence and leaves them out, so using this block needs Athavan's approval even if it passes. *(It passed, and was approved and switched on the same day.)*

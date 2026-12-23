@@ -17,6 +17,7 @@ pull-timing-baselines = "pull_timing.baselines:main"
 pull-timing-outcome = "pull_timing.outcome:main"
 pull-timing-planted = "pull_timing.planted:main"
 pull-timing-form = "pull_timing.form:main"
+pull-timing-hooks = "pull_timing.hooks:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6"]

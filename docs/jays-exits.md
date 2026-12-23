@@ -1,6 +1,6 @@
 # Blue Jays starts that may have ended for a reason other than a decision
 
-**Date:** 2026-12-23. **Status: approved by Athavan on 2026-12-23,** The list is in `src/pull_timing/jays_exits.py`.
+**Date:** 2026-12-23. **Status: approved by Athavan on 2026-12-23.** The list is in `src/pull_timing/jays_exits.py`.
 
 **Used only for the Blue Jays' own story.** No other team was checked by hand, so comparisons between teams use the automatic flags for everyone. Otherwise the Blue Jays would be the only team with their injuries taken out.
 

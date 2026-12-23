@@ -25,6 +25,7 @@ from pull_timing.plays import SIDE
 WOBA_SCALE = 1.157  # turns wOBA into runs, for the 2019 weights used throughout
 NO_MANAGER = np.zeros(3)
 START = [*SIDE, "starter"]
+TEAM_SEASON = ("pitteam", "season")
 
 
 @dataclass(frozen=True)
@@ -83,6 +84,8 @@ def decision_values(frame: pl.DataFrame, starter: outcome.Model, pen: Relief, re
                     ) -> pl.DataFrame:  # fmt: skip
     """Runs saved by pulling at each decision point, before the bullpen cost.
 
+    batters is how many of the next three hitters are expected to bat this inning.
+
     frame has the columns made by features.add_features and baselines.add_park.
     """
     rows = look_ahead(frame, NO_MANAGER, outcome.HITTER_COLUMNS)
@@ -90,13 +93,14 @@ def decision_values(frame: pl.DataFrame, starter: outcome.Model, pen: Relief, re
         rows, pen.profile, pen.levels, pen.model
     )
     outs = rows["outs_pre"].fill_null(len(reach) - 1).to_numpy()
-    runs = reach[outs, rows["step"].to_numpy()] * gap / WOBA_SCALE
+    bats = reach[outs, rows["step"].to_numpy()]
     return (
-        rows.select(*START, "pa_number", "pulled", "projected", pl.Series("value", runs))
+        rows.select(*START, "pa_number", "pulled", "projected",
+                    pl.Series("value", bats * gap / WOBA_SCALE), pl.Series("batters", bats))
         .group_by(*START, "pa_number", "pulled", "projected")
-        .agg(pl.col("value").sum())
+        .agg(pl.col("value", "batters").sum())
         .sort(*SIDE, "pa_number")
-    )
+    )  # fmt: skip
 
 
 def pull_timing(values: pl.DataFrame, choices: Choices) -> pl.DataFrame:
@@ -130,6 +134,26 @@ def pull_timing(values: pl.DataFrame, choices: Choices) -> pl.DataFrame:
     )  # fmt: skip
 
 
+def runs_lost(values: pl.DataFrame, choices: Choices) -> pl.DataFrame:
+    """Expected runs each start lost to its timing, by the model's own numbers.
+
+    Late: he faced a batter when the bullpen was favoured. Early: a reliever faced one when the
+    starter was favoured, up to the cap. Each batter costs the size of the edge, which is the net
+    value of the window divided by the batters expected in it. Actual results are never used.
+
+    Noise in the edge can only add to the total, so the level runs high. Compare teams instead.
+    """
+    edge = (pl.col("value") - choices.cost_runs) / pl.col("batters")
+    gone = pl.col("pulled") | (pl.col("projected") > 0)
+    return (
+        values.group_by(START)
+        .agg(edge.filter(~gone).clip(lower_bound=0).sum().alias("late_runs"),
+             (-edge.filter(gone)).clip(lower_bound=0).sum().alias("early_runs"))
+        .with_columns((pl.col("late_runs") + pl.col("early_runs")).alias("runs_lost"))
+        .sort(START)
+    )  # fmt: skip
+
+
 def resampled(rows: pl.DataFrame, fitted: outcome.Model, draws: int, rng: np.random.Generator,
               cluster: str = "starter") -> Iterator[outcome.Model]:  # fmt: skip
     """Refit the model with pitchers drawn at random with replacement, for intervals."""
@@ -143,8 +167,16 @@ def resampled(rows: pl.DataFrame, fitted: outcome.Model, draws: int, rng: np.ran
         )
 
 
-def against_league(starts: pl.DataFrame, draws: Sequence[pl.DataFrame]) -> pl.DataFrame:
-    """Each team-season's average batters late, minus the league's, with a standard error.
+def student(freedom: pl.Expr) -> pl.Expr:
+    """The 95% point of Student's t, by the usual expansion around the normal one."""
+    z, freedom = 1.96, freedom.clip(2)
+    first, second = (z**3 + z) / 4, (5 * z**5 + 16 * z**3 + 3 * z) / 96
+    return z + first / freedom + second / freedom**2
+
+
+def against_league(starts: pl.DataFrame, draws: Sequence[pl.DataFrame], measure: str,
+                   group: Sequence[str] = TEAM_SEASON) -> pl.DataFrame:  # fmt: skip
+    """Each team-season's average of a measure, minus the league's, with its error and 95% margin.
 
     The error has two parts. One is how much the figure differs between refitted models (draws).
     The other is how much it varies between the team's own starters. Starts are grouped by
@@ -152,23 +184,27 @@ def against_league(starts: pl.DataFrame, draws: Sequence[pl.DataFrame]) -> pl.Da
 
     Refits are used only for their spread. Extra noise makes a first crossing come sooner, so
     their average sits away from the estimate and percentiles would be off centre.
+
+    The margin is wider than 1.96 errors, because a few starters make most of a team's starts and
+    their spread is itself uncertain. It counts how many equal starters they are worth.
+
+    Pass group as just the team to combine seasons. Each is still set against its own league.
     """
-    group = ["pitteam", "season"]
 
     def relative(frame: pl.DataFrame) -> pl.DataFrame:
-        league = pl.col("batters_late").mean().over("season")
-        return frame.with_columns((pl.col("batters_late") - league).alias("gap"))
+        league = pl.col(measure).mean().over("season")
+        return frame.with_columns((pl.col(measure) - league).alias("gap"))
 
     each = relative(starts)
-    teams = each.group_by(group).agg(pl.col("gap").mean().alias("batters_late"),
-                                     pl.len().alias("starts"))  # fmt: skip
+    teams = each.group_by(group).agg(pl.col("gap").mean().alias(measure), pl.len().alias("starts"))
     between = (
-        each.join(teams.select(*group, pl.col("batters_late").alias("team")), on=group)
+        each.join(teams.select(*group, pl.col(measure).alias("team")), on=group)
         .group_by(*group, "starter")
-        .agg((pl.col("gap") - pl.col("team")).sum().alias("total"))
+        .agg((pl.col("gap") - pl.col("team")).sum().alias("total"), pl.len().alias("made"))
         .group_by(group)
-        .agg(pl.col("total").pow(2).sum().alias("squares"), pl.len().alias("arms"))
-    )
+        .agg(pl.col("total").pow(2).sum().alias("squares"), pl.len().alias("arms"),
+             (pl.col("made").sum() ** 2 / pl.col("made").pow(2).sum()).alias("worth"))
+    )  # fmt: skip
     correction = pl.col("arms") / (pl.col("arms") - 1).clip(1)
     teams = teams.join(between, on=group).with_columns(
         (pl.col("squares") * correction / pl.col("starts") ** 2).alias("variance")
@@ -182,6 +218,10 @@ def against_league(starts: pl.DataFrame, draws: Sequence[pl.DataFrame]) -> pl.Da
         teams = teams.join(spread, on=group).with_columns(
             (pl.col("variance") + pl.col("model_variance")).alias("variance")
         )
-    return teams.select(
-        *group, "starts", "batters_late", pl.col("variance").sqrt().alias("error")
-    ).sort(group)
+    error = pl.col("variance").sqrt().alias("error")
+    return (
+        teams.select(*group, "starts", measure, error, "worth")
+        .with_columns((student(pl.col("worth") - 1) * pl.col("error")).alias("margin"))
+        .drop("worth")
+        .sort(group)
+    )

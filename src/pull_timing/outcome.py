@@ -81,8 +81,8 @@ VERSIONS: dict[str, tuple[Block, ...]] = {
     "with handedness": (core, handedness),
     "with bullpen": (core, bullpen),
 }
-CHOSEN = "with handedness"
-WITH_DAY = (core, handedness, day_so_far)  # passed its trial, but waits for approval
+WITHOUT_DAY = VERSIONS["with handedness"]  # relievers, and what is expected of a starter
+WITH_DAY = (*WITHOUT_DAY, day_so_far)  # the starter model
 
 
 @dataclass(frozen=True)
@@ -132,6 +132,8 @@ def log_loss(rows: pl.DataFrame, chances: Array) -> Array:
 
 def load_rows(root: Path) -> pl.DataFrame:
     """Window rows for 2015 to 2023, with every baseline and model input."""
+    from pull_timing import form  # form uses this module, so it cannot be imported at the top
+
     decisions, pitching, batting = baselines.load_inputs(root)
     results = load_results(root, range(baselines.HISTORY_YEAR, TUNE_YEAR + 1))
     pen = pl.read_parquet(root / "processed" / "bullpen" / "games.parquet")
@@ -142,7 +144,10 @@ def load_rows(root: Path) -> pl.DataFrame:
     manager = baselines.fit_logistic(
         baselines.manager_design(train), train["pulled"].to_numpy().astype(float)
     )
-    return baselines.stack_window(frame, manager, HITTER_COLUMNS, CARRIED)
+    rows = baselines.stack_window(frame, manager, HITTER_COLUMNS, CARRIED)
+    faced = form.starter_rows(results, TRAIN_YEARS[0])
+    expected = fit(faced.filter(pl.col("season") <= TRAIN_YEARS[1]), WITHOUT_DAY)
+    return form.add_day(rows, faced, expected)
 
 
 def split_years(rows: pl.DataFrame, year: int) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -221,7 +226,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(trial(rows, CHECK_YEARS), trial(rows, (TUNE_YEAR,)))
             return 0
         train, test = split_years(rows, TUNE_YEAR)
-        chances = predict(test, fit(train, VERSIONS[CHOSEN]))
+        chances = predict(test, fit(train, WITH_DAY))
         print(against_baselines(train, test, chances))
         print(deciles(baselines.window_errors(test, chances @ WEIGHTS)))
     return 0

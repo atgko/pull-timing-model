@@ -4,20 +4,24 @@
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
 
-## Result: better than every baseline, but short of the pass mark on 2023 alone
+## Result: better than every baseline on 2023, but calibration is short
 
-Improvement in squared wOBA error per window, times 1,000. ± is a 95% margin, clustered by pitcher. Every baseline now includes park and home or road.
+Improvement in squared wOBA error per window, times 1,000. ± is a 95% margin, clustered by pitcher. Every baseline includes park and home or road. The model includes the starter's day so far, added 2026-12-23.
 
-| Baseline | Model's gain on 2023 | Clear of zero? |
+| Baseline | Model's gain on 2023 | Before the day so far |
 | --- | --- | --- |
-| Talent only | 0.38 ± 0.29 | Yes |
-| 100 pitches | 0.39 ± 0.29 | Yes |
-| **Third time through** | **0.27 ± 0.28** | **No, just** |
-| Manager (pitch count and lead) | 0.30 ± 0.28 | Yes, just |
+| Talent only | 0.47 ± 0.32 | 0.38 ± 0.29 |
+| 100 pitches | 0.47 ± 0.32 | 0.39 ± 0.29 |
+| **Third time through** | **0.35 ± 0.31** | **0.27 ± 0.28** |
+| Manager (pitch count and lead) | 0.38 ± 0.31 | 0.30 ± 0.28 |
+
+The day so far was tried after the near miss was known, so 2023 is no longer a clean test. Only 2024 and 2025 are.
 
 **Calibration is also short on 2023:** the slope is 0.81 ± 0.12, against a target of 0.9 to 1.1. The predictions are too spread out. The third-time baseline has the same problem that year (0.84).
 
 ### Is that the model or the season?
+
+This table was made before the day so far was added. With it, the slopes barely change (see below).
 
 Mostly the season, on this evidence. Each earlier season below was predicted using only the seasons before it:
 
@@ -38,20 +42,20 @@ These four seasons are not a clean test: the talent settings were tuned on 2016 
 
 | Tenth | Predicted wOBA | Actual wOBA |
 | --- | --- | --- |
-| Lowest | .265 | .268 |
-| 2 | .287 | .296 |
-| 3 | .298 | .308 |
-| 4 | .307 | .310 |
-| 5 | .316 | .316 |
-| 6 | .324 | .320 |
-| 7 | .332 | .326 |
-| 8 | .342 | .341 |
-| 9 | .353 | .349 |
-| Highest | .376 | .360 |
+| Lowest | .265 | .263 |
+| 2 | .286 | .295 |
+| 3 | .298 | .309 |
+| 4 | .308 | .305 |
+| 5 | .316 | .321 |
+| 6 | .324 | .318 |
+| 7 | .333 | .337 |
+| 8 | .342 | .334 |
+| 9 | .355 | .350 |
+| Highest | .378 | .362 |
 
 Ejected starts and bullpen days were removed after the first scoring, which moved no gain by more than 0.05. The tests of handedness, bullpen state, velocity and boosting were run before bullpen days came out.
 
-The order is right throughout. The miss is mostly in the toughest spots, where starters did better than predicted. That matters here, because those are the spots where the model would favour a pull.
+The order is right overall, with small slips in the middle. The miss is mostly in the toughest spots, where starters did better than predicted. That matters here, because those are the spots where the model would favour a pull.
 
 ## What stayed and what went
 
@@ -67,9 +71,9 @@ Gain in log loss, thousandths per batter, against the same model without the blo
 - **Bullpen state** does not help predict the starter. The bullpen still decides what he is compared with.
 - **Velocity:** 11 points per mph in 2017 again, but it did not carry over to 2023. See [velocity-2023.md](velocity-2023.md).
 
-## Waiting for approval: the day so far
+## Added: the day so far
 
-Adds one input: how the starter's results that day compare with what was expected of him, pulled hard toward zero. The rule was written before fitting. It is **off by default** because the PRD leaves results so far out of the model.
+Adds one input: how the starter's results that day compare with what was expected of him, pulled hard toward zero. The rule was written before fitting. Athavan approved it on 2026-12-23, and the PRD now says so.
 
 | Season | Gain in log loss | Gain over third time through | Slope |
 | --- | --- | --- | --- |
@@ -81,7 +85,6 @@ Adds one input: how the starter's results that day compare with what was expecte
 | **2023** | **+0.08 ± 0.16** | **0.35 ± 0.31** | **0.81** |
 
 - **It passes the keep rule,** and with it the model clears every baseline on 2023. The slope is still short of 0.9.
-- **It was tried after the near miss was known.** The rule came first, but this is one more attempt on 2023. Only 2024 and 2025 can give a clean answer.
 - **It does not fix the form problem** in [planted-effects.md](planted-effects.md).
 
 ## Does the simple model leave accuracy behind?

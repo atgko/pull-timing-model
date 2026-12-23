@@ -18,6 +18,7 @@ from pull_timing.plays import SIDE
 HANDS = ("L", "R")
 OUTING = [*SIDE, "pitcher"]
 PROFILE = [*outcome.STARTER_COLUMNS, "starter_split"]
+PEN = [*[f"pen_{name}" for name in PROFILE], "pen_left_share"]
 # With nobody known to be rested, assume average relievers in the usual mix of hands, 2015 to 2022.
 USUAL_LEFT_SHARE = 0.27
 
@@ -84,6 +85,22 @@ def pen_profile(pool: pl.DataFrame, results: pl.DataFrame) -> pl.DataFrame:
         .join(throws, on="pitcher")
         .group_by(*SIDE, "throws")
         .agg(pl.col(PROFILE).mean(), pl.len().alias("arms"))
+    )
+
+
+def add_pen(frame: pl.DataFrame, profile: pl.DataFrame) -> pl.DataFrame:
+    """Add the average rested reliever's ratings and the share of rested arms that are left-handed.
+
+    Teams with nobody known to be rested get an average pen.
+    """
+    arms = pl.col("arms").cast(pl.Float64)
+    pens = profile.group_by(SIDE).agg(
+        *[((pl.col(name) * arms).sum() / arms.sum()).alias(pen)
+          for name, pen in zip(PROFILE, PEN[:-1], strict=True)],
+        (arms.filter(pl.col("throws") == "L").sum() / arms.sum()).alias(PEN[-1]),
+    )  # fmt: skip
+    return frame.join(pens, on=SIDE, how="left", maintain_order="left").with_columns(
+        pl.col(PEN[:-1]).fill_null(0.0), pl.col(PEN[-1]).fill_null(USUAL_LEFT_SHARE)
     )
 
 

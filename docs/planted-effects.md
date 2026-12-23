@@ -1,50 +1,53 @@
 # Planted-effect test: can the pipeline find habits we planted?
 
-**Date:** 2026-12-23. **Result: not passed for batters early or late.** That measure barely picks up the habits that were planted. Runs and a comparison with the average manager do better. Settings: bullpen cost 0.02 runs, up to 6 batters past the exit.
+**Date:** 2026-12-23. **Result: exits against the average manager find planted habits. Runs lost to timing are only a rough guide.** Settings: bullpen cost 0.02 runs, up to 6 batters past the exit.
 
-## Correction: which measure finds the habits?
+## The three measures
 
-The table further down compares the pipeline's figure with the figure a perfect model would give. That is not the same as finding the habit. A direct check, on one new draw of three leagues, gave this for single team-seasons:
+Each cell gives the range over four simulated leagues from one new draw (seed 7), which played no part in building the measures. 1 is a perfect match.
 
-| Measure, against the league | Match with a perfect model | Match with the planted habit |
-| --- | --- | --- |
-| Batters early or late against the model | 0.74 to 0.89 | **0.06 to 0.10** |
-| Runs lost to timing | 0.69 to 0.94 | 0.27 to 0.37 |
-| **Exit against the average manager's** | not applicable | **0.51 to 0.58** |
+| Measure, team against the league | Compared with | Match, one season | Match, eight seasons | 95% range, one season | Ranges that held the truth, one season |
+| --- | --- | --- | --- | --- | --- |
+| **Batters longer than the average manager** | The planted habit | **0.66 to 0.72** | **0.86 to 0.89** | ±1.1 to 1.2 batters | 91 to 92% |
+| Runs lost to timing | A perfect model | 0.55 to 0.90 | 0.61 to 0.92 | ±0.04 to 0.06 runs a start | 86 to 88%, before model error |
+| Batters late against the model (dropped) | The planted habit | 0.09 to 0.17 | 0.09 to 0.29 | ±2.0 to 2.3 batters | 78 to 85%, before model error |
 
-- **Batters early or late mostly reflects the roster,** not the manager. The most likely reason is that in many starts the model wants him out at once or never, so pulling a batter sooner or later doesn't change the count.
-- **Exit against the average manager** asks when he left compared with similar starters in similar spots. It does not use the outcome model, so hidden form did not hurt it. Over eight seasons the match rises to 0.73 to 0.79. It says who is early or late, not who is right.
-- **The stakes are small.** Timing cost about 0.04 runs a start in these leagues, or 6 to 7 runs a season. That rests on the model's flat view of fatigue.
+The four leagues are: nobody sees the starter's form, half the teams see it strongly, every team sees some, every team sees it strongly.
 
-Script: `exploratory/compare_measures.py` in the data folder.
+## Batters longer than the average manager
+- **It gets the size right.** Recovered differences were 1.03 to 1.10 times the planted ones.
+- **Hidden form barely hurts it.** The match falls from 0.72 to 0.66 at worst.
+- **One season rarely settles it.** The planted habits moved the real exit by about 0.6 batters on average. A habit that size was flagged in about 1 team-season in 4, and in 70 to 85% of teams over eight seasons. None was flagged in the wrong direction.
+- **False alarms:** 7 to 11% of team-seasons with no habit were flagged, against a target of 5%. Over eight seasons there were none among ten teams.
+- **Ranges are still a little narrow:** 91 to 92% held the truth in one season and 87 to 90% over eight, against a target of 95%. Treat a team just outside its range as a close call.
+
+## Runs lost to timing
+- **The level is too high.** Real losses were about 0.05 runs a start and the pipeline reported 0.08 to 0.14, because noise can only add to the total. Do not publish a league-wide figure from it.
+- **Teams barely differ.** The true spread between teams was 0.02 runs a start, about 3 runs a season. With model error included, the range on one team-season is ±0.05 to 0.07 runs a start, or about ±8 to 12 runs, so most teams can't be told apart. Those ranges held the truth 90 to 91% of the time (two leagues, seed 2026).
+- **It weakens if every team reads form strongly** (match 0.55).
+- **It rests on the model's flat view of fatigue.** If starters really fade faster, timing costs more than this.
 
 ## How it works
-It uses 30,000 real starts, lineups and bullpens from 2015 to 2022, with simulated results. Ten teams pull 1.5 batters early, ten 1.5 late and ten on time. Starters have good and bad days of the size measured in [form.md](form.md), which the pipeline is never told about. It is then judged on what would be published: each team-season against the league average.
+It uses 30,000 real starts, lineups and bullpens from 2015 to 2022, with simulated results. Ten teams aim to pull 1.5 batters early, ten 1.5 late and ten on time. Many exits can't move that far, because the best moment is often right away or never. The truth is therefore the change each habit really made.
 
-"Reads form" means pulling 1.5 batters (some) or 3 batters (strongly) sooner for each standard deviation of bad form, seen perfectly. That is an assumption. The data cannot tell us how much real managers see.
+Starters have good and bad days of the size measured in [form.md](form.md). "Sees form" means pulling 1.5 batters (some) or 3 batters (strongly) sooner for each standard deviation of bad form. That is an assumption.
 
-| Who reads form | Simulated leagues | Match with a perfect model (1 is best) | Size recovered | Typical miss, batters | Intervals that held the truth |
-| --- | --- | --- | --- | --- | --- |
-| Nobody | 2 | 0.82, 0.81 | 82%, 86% | 0.7, 0.7 | 99%, 97% |
-| Half the teams, some | 1 | 0.81 | 89% | 0.7 | 97% |
-| Every team, some | 1 | 0.72 | 74% | 0.9 | 96% |
-| Half the teams, strongly | 2 | 0.88, 0.67 | 96%, 67% | 0.6, 0.9 | 98%, 90% |
-| **Every team, strongly** | 2 | **0.59, 0.57** | **61%, 63%** | **1.1, 1.2** | **82%, 82%** |
+**Limit:** simulated managers do not react to score, runners or innings. The check below covers those on real starts.
 
-These are for the current model. Adding the day so far changed almost nothing.
+## Does the average manager look like real managers?
+Yes. Fitted on half of each season's games from 2015 to 2022 and scored on the other half:
+- It beats pitch count and lead in every season (log loss 0.114 to 0.165, against 0.152 to 0.201).
+- In the likeliest tenth of spots it expects a pull 47.7% of the time, and managers pulled 45.3%. The other tenths are within 1.2 points.
+- It understates how long a starter lasts if he is left in at those likeliest spots (2.4 batters expected, 2.9 real).
 
-## Reading it
-- **Teams that read form were not singled out.** Their error differed from other teams' by 0.2 batters at most.
-- **League-wide claims are not safe.** The model called the whole league 0.8 to 3.0 batters too early in every run. Comparing with the league average removes most of this, as agreed.
-- **Results swing between runs.** The same "half the teams, strongly" league gave a good match once and a mediocre one the next time. The value of pulling is nearly flat within a start, so small errors move the pull point a long way.
-- **One team-season is very uncertain.** The interval is about ±1.9 batters, so even a real habit of 1.5 batters would often be a close call.
-- **Real habits may be smaller than the ones planted here.** They would be harder to find.
+No team or league pull timing was shown. Rerun with `uv run pull-timing-hooks` (about 90 seconds).
 
-## What changed since the first version
-- **Intervals were rebuilt.** They now include differences between a team's own starters, so a pitcher rated wrongly all season counts once. They are centred on the estimate, because noise makes a first crossing come sooner. They aim to cover a team's lasting habit, so holding the truth more than 95% of the time here is expected.
-- **The first version** compared league averages and found 3 of 5 habits. It is replaced by this one.
+## What changed while testing
+- **An earlier table was misleading.** It compared the pipeline with a perfect model and called that a match with the truth. For batters late, it did not show whether habits were found.
+- **Bullpen detail was added to the average manager** after the first run, which held the truth only 78% of the time. The match rose from 0.60 to 0.69 on that draw. The table above uses a different draw.
+- **Ranges now allow for few starters.** A team-season is worth only about seven equal starters.
 
 ## To rerun
-`uv run pull-timing-planted --cost 0.02 --cap 6` takes about 50 minutes and 1.5 GB of memory. Use `--seed` for a different draw.
+`uv run pull-timing-planted --cost 0.02 --cap 6` needs about 2.5 GB of memory and roughly 30 minutes. `--draws 0` skips model error and takes about 10 minutes. Use `--seed` for a different draw.
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".

@@ -15,20 +15,18 @@ What's next on the model, in order. Last updated 2026-12-23.
 - **Projecting past the exit:** up to 6 batters, no extra fatigue. Also show 3 and 9.
 - **Left out:** injuries, ejections and bullpen days. Four Blue Jays close calls stay in, shown both ways. Lauer on April 5, 2026 is out.
 - **Day so far:** goes into the model.
-- **Runs:** tested as the headline measure.
+- **What the project reports:** exits against the average manager first, then runs lost to timing. The PRD is updated.
 
 ## Needs your review
 
-Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing has been calculated from real starts.
+Work is on the branch `feat/outcome-model`, not pushed or merged. No team or league pull timing has been calculated from real starts.
 
-- [ ] **1. Change what the project reports.** Batters early or late against the model barely finds planted habits. **Proposed:** lead with exits against the average manager, then runs lost to timing. This changes the PRD. See [docs/planted-effects.md](docs/planted-effects.md).
+- [ ] **1. How much weight should runs lost get?** In the simulations teams differ by about 3 runs a season, and one team's range is about ±8 to 12. **Suggested:** a supporting line, not a ranking. See [docs/planted-effects.md](docs/planted-effects.md).
 - [ ] **2. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
 - [ ] **3. What counts as a result worth writing about,** including a null result
 
 ## Pick up here
 
-- [ ] **Build the new measures** and rerun the planted-effect test, if you agree to 1
-- [ ] **Switch on the day so far,** then rescore
 - [ ] **Late no-hit bids as their own section:** about 20 to 45 starts a full season reach the 7th. Blue Jays 2026: Cease (July 8, August 22) and Soriano (September 14).
 - [ ] **Sensitivity checks:** one-batter window, cost range, reliever actually used, regression strength
 - [ ] **Pulled versus not-pulled comparison** (full version only). Held back until the model is frozen, because it would hint at league results.
@@ -49,7 +47,7 @@ Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing
 - 2024 and 2025 stay held out, and no Blue Jays 2025 or 2026 results until the model is frozen.
 - Savant is approved for 2017, 2023 and 2026 only, and all three are downloaded.
 - Data lives in `C:/data/pull-timing` and never goes to GitHub.
-- Heavy steps need about 1.5 GB of free memory. Run one at a time.
+- Heavy steps need 1.5 to 2.5 GB of free memory. Run one at a time, and close other programs first.
 
 ## Done
 
@@ -65,3 +63,5 @@ Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing
 - [x] Day-to-day form measured ([docs/form.md](docs/form.md))
 - [x] Intervals rebuilt, and the planted-effect test redone on team comparisons
 - [x] Blue Jays exits recorded in code
+- [x] Day so far switched on and 2023 rescored
+- [x] Exits against the average manager and runs lost to timing built, and tested on simulated leagues

@@ -111,14 +111,17 @@ def add_talent(decisions: pl.DataFrame, pitching: pl.DataFrame, batting: pl.Data
     return frame
 
 
-def fit_logistic(design: Array, happened: Array, steps: int = 25) -> Array:
-    """Maximum likelihood by Newton's method."""
+def fit_logistic(design: Array, happened: Array, steps: int = 25,
+                 penalty: Array | float = 0.0) -> Array:  # fmt: skip
+    """Maximum likelihood by Newton's method. penalty pulls each coefficient toward zero."""
+    pull = np.broadcast_to(penalty, design.shape[1])
     beta = np.zeros(design.shape[1])
     for _ in range(steps):
         chance = 1 / (1 + np.exp(-design @ beta))
         weight = chance * (1 - chance)
         change = np.linalg.solve(
-            design.T @ (design * weight[:, None]), design.T @ (happened - chance)
+            design.T @ (design * weight[:, None]) + np.diag(pull),
+            design.T @ (happened - chance) - pull * beta,
         )
         beta = beta + change
         if np.abs(change).max() < 1e-8:

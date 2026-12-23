@@ -4,7 +4,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from pull_timing import multinomial, outcome
+from pull_timing import form, multinomial, outcome
 from pull_timing.plays import KINDS
 
 CHANCES = np.array([0.44, 0.23, 0.08, 0.01, 0.14, 0.05, 0.005, 0.045])
@@ -40,7 +40,7 @@ def simulated(rng, count=30_000, same_hand=0.0, step=None):
         "starter": [f"p{i % 200}" for i in range(count)],
         "starter_gap": -0.1 * talent, "batter_gap": rng.normal(0, 0.03, count),
         "past_limit": rng.integers(0, 2, count).astype(float),
-        "manager_score": rng.normal(0, 1, count),
+        "manager_score": rng.normal(0, 1, count), "day": rng.normal(0, 0.01, count),
     })  # fmt: skip
 
 
@@ -101,6 +101,28 @@ def test_command_scores_2023_and_runs_the_trial(monkeypatch, capsys):
     assert "third time through" in printed and "actual_woba" in printed
     assert outcome.main(["--trial"]) == 0
     assert "with bullpen" in capsys.readouterr().out
+
+
+def test_loading_adds_a_day_judged_only_against_training_seasons(monkeypatch, tmp_path):
+    rows = simulated(np.random.default_rng(7), 2_000)
+    frame = pl.DataFrame({"season": [2017, 2023], "pulled": False} | dict.fromkeys(
+        outcome.baselines.EXCLUDE, False))  # fmt: skip
+    fitted_on = []
+    monkeypatch.setattr(outcome.baselines, "load_inputs", lambda _: (None, None, None))
+    monkeypatch.setattr(outcome, "load_results", lambda *_: None)
+    monkeypatch.setattr(outcome.pl, "read_parquet", lambda _: None)
+    for name in ("add_talent", "add_park"):
+        monkeypatch.setattr(outcome.baselines, name, lambda *_: frame)
+    monkeypatch.setattr(outcome.features, "add_features", lambda *_: frame)
+    monkeypatch.setattr(outcome.baselines, "manager_design", lambda _: None)
+    monkeypatch.setattr(outcome.baselines, "fit_logistic", lambda *_: None)
+    monkeypatch.setattr(outcome.baselines, "stack_window", lambda *_: rows.drop("day"))
+    faced = rows.with_columns(woba="actual", batter_number=pl.lit(1))
+    monkeypatch.setattr(form, "starter_rows", lambda *_: faced)
+    monkeypatch.setattr(outcome, "fit", lambda f, _: fitted_on.extend(f["season"].unique()))
+    monkeypatch.setattr(outcome, "predict", lambda f, _: np.zeros((f.height, len(KINDS))))
+    assert "day" in outcome.load_rows(tmp_path).columns
+    assert max(fitted_on) == 2022
 
 
 def test_loading_never_asks_for_held_out_seasons(monkeypatch, tmp_path):

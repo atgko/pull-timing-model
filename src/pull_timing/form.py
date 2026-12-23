@@ -150,7 +150,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     results = load_results(data_dir(), range(baselines.HISTORY_YEAR, last + 1))
     rows = starter_rows(results, first)
     early_rows = rows.filter(pl.col("batter_number") <= LATE[1])
-    rows, model = early_rows, outcome.fit(early_rows, outcome.VERSIONS[outcome.CHOSEN])
+    rows, model = early_rows, outcome.fit(early_rows, outcome.WITHOUT_DAY)
     for name, pairs in shared_parts(halves(rows, model)).items():
         best, error = shared_variance(pairs)
         low, high = best - 1.96 * error, best + 1.96 * error
