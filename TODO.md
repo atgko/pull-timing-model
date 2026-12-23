@@ -19,7 +19,7 @@ Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing
 - [ ] **2. Near miss at Gate 1.** On 2023 the model beat every baseline, but its lead over "third time through" just misses being clear of zero (0.26 ± 0.28), and its calibration slope is 0.80 against a floor of 0.9. Across four earlier seasons it clears both (0.38 ± 0.15, slope 0.95). Decide now what happens if 2024 and 2025 land just outside. **Recommended:** keep the pass marks, judge both seasons together, and publish a near miss as a near miss. See [docs/outcome-model-2023.md](docs/outcome-model-2023.md).
 - [ ] **3. Bullpen cost.** Proposed: 0.02 runs, shown from 0 to 0.05. See [docs/bullpen-cost-evidence.md](docs/bullpen-cost-evidence.md).
 - [ ] **4. Projecting past the exit.** Proposed: up to 6 batters, with the pitch count growing at his own pace and no extra fatigue. The model sees almost no harm in high pitch counts, so this is kind to starters.
-- [ ] **5. Blue Jays exits.** Confirm the 6 starts to leave out and the 4 judgment calls in [docs/jays-exits.md](docs/jays-exits.md). 15 more have not been looked up.
+- [ ] **5. Blue Jays exits.** Confirm the 6 starts to leave out and the 4 judgment calls in [docs/jays-exits.md](docs/jays-exits.md). 19 more have not been looked up.
 - [ ] **6. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
 - [ ] **7. What counts as a result worth writing about,** including a null result
 
