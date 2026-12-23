@@ -1,9 +1,12 @@
 """Planted-effect test: can the pipeline find pull-timing habits we put there ourselves?
 
 Takes real starts from 2015 to 2022 up to the second time through the order, for realistic
-pitchers, lineups and bullpens. Results after that are simulated from a known model, and
-simulated managers pull a set number of batters before or after the point where that model
-favours the bullpen. The whole pipeline is then refitted on the simulated results alone.
+pitchers, lineups and bullpens. Results after that are simulated from a known model. Each
+starter also has good and bad days, which the pipeline is never told about. Ten teams pull
+early, ten late and ten on time, and some teams can see how sharp their starter is that day.
+The whole pipeline is then refitted on the simulated results alone.
+
+It is judged the way results will be reported: each team against the league average.
 
 Prints only planted and recovered differences. It never shows where the pull points fall,
 because that would hint at real results before the bullpen cost has been chosen.
@@ -20,16 +23,22 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from pull_timing import baselines, features, outcome, relief, value
+from pull_timing import baselines, features, form, outcome, relief, value
 from pull_timing.baselines import Array
 from pull_timing.config import data_dir
 from pull_timing.plays import KINDS, SIDE
 from pull_timing.results import load_results
 
 BLOCKS = outcome.VERSIONS[outcome.CHOSEN]
+PIPELINES = {"current model": BLOCKS, "with day so far": outcome.WITH_DAY}
 LONGEST = 20  # batters simulated past the start of the second time through
 MANAGER_NOISE = 3.0  # how much simulated managers vary around their habit, in batters
+HABITS = (-1.5, 0.0, 1.5)  # batters late, one habit per third of the teams
+FORM_SPREAD = 0.15  # log-odds, about 33 wOBA points, as measured by form.py
+RATING_ERROR = 0.05  # how far a starter's true level sits from his rating all season
+REACTION = 2.0  # batters sooner per standard deviation of bad results the first time through
 KEYS = [*SIDE, "starter"]
+TEAM_SEASON = ["pitteam", "season"]
 
 
 @dataclass(frozen=True)
@@ -39,7 +48,8 @@ class World:
     path: pl.DataFrame  # every start carried on to LONGEST batters
     relief_rows: pl.DataFrame
     pen: value.Relief
-    starter: outcome.Model
+    starter: outcome.Model  # makes the results
+    judge: outcome.Model  # also knows the day so far, and decides the right pull point
     reach: Array
 
 
@@ -75,8 +85,11 @@ def load_world(root: Path, starts: int, rng: np.random.Generator) -> World:
         outcome.fit(relief_rows, BLOCKS), relief.pen_profile(pool, results),
         features.kind_levels(results, relief=True),
     )  # fmt: skip
-    starter = outcome.fit(outcome.load_rows(root).filter(pl.col("season") <= years[-1]), BLOCKS)
-    return World(path, relief_rows, pen, starter, value.reach_chances(decisions))
+    rows = outcome.load_rows(root).filter(pl.col("season") <= years[-1])
+    faced = form.starter_rows(results, years[0])
+    rows = form.add_day(rows, faced, outcome.fit(faced, BLOCKS))
+    return World(path, relief_rows, pen, outcome.fit(rows, BLOCKS),
+                 outcome.fit(rows, outcome.WITH_DAY), value.reach_chances(decisions))  # fmt: skip
 
 
 def draw_kinds(chances: Array, rng: np.random.Generator) -> pl.Series:
@@ -91,79 +104,116 @@ def tilt(chances: Array, form: Array) -> Array:
     return odds / odds.sum(axis=1, keepdims=True)
 
 
-def simulate(world: World, choices: value.Choices, shift: float, form_spread: float,
-             sees_form: float, rng: np.random.Generator
-             ) -> tuple[pl.DataFrame, tuple[pl.DataFrame, pl.DataFrame], float]:  # fmt: skip
-    """One simulated league: decision points, simulated results and the planted answer.
+@dataclass(frozen=True)
+class League:
+    """One simulated league and the planted answer for every start."""
 
-    form is how hittable a starter is that day, unknown to the model. With sees_form above zero
-    the manager notices, and pulls hittable starters sooner.
-    """
-    truth = value.decision_values(world.path, world.starter, world.pen, world.reach)
-    index = pl.int_range(pl.len()).over(KEYS)
-    truth = truth.sort(*SIDE, "pa_number").with_columns(index.alias("at"))
-    points = truth.group_by(KEYS).agg(
-        pl.col("at").filter(pl.col("value") > choices.cost_runs).min().fill_null(LONGEST)
-        .alias("model")
-    ).sort(KEYS)  # fmt: skip
-    form = rng.normal(0, 1, points.height)
-    habit = points["model"].to_numpy() + shift - sees_form * form
-    exits = np.rint(habit + rng.normal(0, MANAGER_NOISE, points.height))
-    last = LONGEST - choices.cap - 1
-    points = points.with_columns(
-        pl.Series("exit", np.clip(exits, 1, last).astype(int)), pl.Series("form", form)
+    frame: pl.DataFrame
+    seen: pl.DataFrame  # results the pipeline may learn from
+    rested: pl.DataFrame
+    planted: pl.DataFrame
+
+
+def simulate(world: World, choices: value.Choices, sees_form: dict[str, float],
+             rng: np.random.Generator) -> League:  # fmt: skip
+    """Play out every start. sees_form says how many batters each team acts on form."""
+    path = world.path.sort(*SIDE, "pa_number").with_columns(
+        pl.int_range(pl.len()).over(KEYS).alias("at"), pl.lit(0.0).alias("day")
     )
-    frame = (
-        world.path.sort(*SIDE, "pa_number")
-        .with_columns(index.alias("at"))
-        .join(points, on=KEYS)
-        .filter(pl.col("at") <= pl.col("exit") + choices.cap)
-        .with_columns(
-            (pl.col("at") == pl.col("exit")).alias("pulled"),
-            pl.max_horizontal(0, pl.col("at") - pl.col("exit")).alias("projected"),
-        )
+    first = path.filter(pl.col("at") == 0)
+    shape = (first.height, LONGEST)
+    teams = sorted(sees_form)
+    habit = first["pitteam"].replace_strict(
+        {team: HABITS[i % len(HABITS)] for i, team in enumerate(teams)}
+    ).to_numpy()  # fmt: skip
+    sees = first["pitteam"].replace_strict(sees_form, return_dtype=pl.Float64).to_numpy()
+    sharp = rng.normal(0, 1, shape[0])  # positive means hittable today
+    seasons = baselines.codes(first.select(pl.struct("starter", "season")).to_series())
+    level = FORM_SPREAD * sharp + rng.normal(0, RATING_ERROR, seasons.max() + 1)[seasons]
+
+    now = baselines.look_ahead(path, value.NO_MANAGER, outcome.HITTER_COLUMNS)
+    now = now.filter(pl.col("step") == 0)
+    usual = outcome.predict(now, world.starter)
+    chances = tilt(usual, np.repeat(level, LONGEST))
+    kinds = draw_kinds(chances, rng)
+    points = np.array(outcome.WEIGHTS)[(kinds.to_numpy()[:, None] == np.array(KINDS)).argmax(1)]
+    expected = usual @ outcome.WEIGHTS
+    noise = np.sqrt((usual @ outcome.WEIGHTS**2 - expected**2).mean())
+    opening = 9 * (chances @ outcome.WEIGHTS - expected).reshape(shape).mean(axis=1)
+    opening += rng.normal(0, 3 * noise, shape[0])  # the first time through
+    surprise = (points - expected).reshape(shape)
+    before = opening[:, None] + np.cumsum(surprise, axis=1) - surprise
+    day = before / (9 + np.arange(LONGEST) + form.DAY_SHRINKAGE)
+
+    truth = value.decision_values(path.with_columns(pl.Series("day", day.ravel())), world.judge,
+                                  world.pen, world.reach)  # fmt: skip
+    favours = truth["value"].to_numpy().reshape(shape) > choices.cost_runs
+    right = np.where(favours.any(axis=1), favours.argmax(axis=1), LONGEST)
+    exits = right + habit - sees * sharp - REACTION * opening / (3 * noise)
+    exits = np.rint(exits + rng.normal(0, MANAGER_NOISE, shape[0]))
+    exits = np.clip(exits, 1, LONGEST - choices.cap - 1).astype(int)
+
+    at, leaves = np.tile(np.arange(LONGEST), shape[0]), np.repeat(exits, LONGEST)
+    known = day[np.repeat(np.arange(shape[0]), LONGEST), np.minimum(at, leaves)]
+    added = [pl.Series("day", known), pl.Series("pulled", at == leaves),
+             pl.Series("projected", np.maximum(0, at - leaves))]  # fmt: skip
+    frame = path.with_columns(added).filter(pl.Series(at <= leaves + choices.cap))
+    seen = now.with_columns(*added, kinds).filter(pl.Series(at < leaves))
+    rested = world.relief_rows.with_columns(
+        draw_kinds(outcome.predict(world.relief_rows, world.pen.model), rng)
     )
-    rows = baselines.look_ahead(frame, value.NO_MANAGER, outcome.HITTER_COLUMNS)
-    now = rows.filter(pl.col("step") == 0)
-    chances = tilt(outcome.predict(now, world.starter), form_spread * now["form"].to_numpy())
-    seen = now.with_columns(draw_kinds(chances, rng)).filter(pl.col("at") < pl.col("exit"))
-    rested = world.relief_rows
-    rested = rested.with_columns(draw_kinds(outcome.predict(rested, world.pen.model), rng))
-    planted = value.pull_timing(
-        value.decision_values(frame, world.starter, world.pen, world.reach), choices
-    )["batters_late"].mean()
-    return frame, (seen, rested), planted
+    planted = timing(world, choices, frame, world.judge, world.pen.model)
+    return League(frame, seen, rested, planted)
 
 
-def recover(world: World, choices: value.Choices, frame: pl.DataFrame,
-            seen: tuple[pl.DataFrame, pl.DataFrame], draws: int, rng: np.random.Generator
-            ) -> tuple[float, float, float]:  # fmt: skip
-    """Average batters late from the simulated results alone, with a bootstrap interval."""
-    rows, rested = seen
-    starter, reliever = outcome.fit(rows, BLOCKS), outcome.fit(rested, BLOCKS)
+def timing(world: World, choices: value.Choices, frame: pl.DataFrame, starter: outcome.Model,
+           reliever: outcome.Model) -> pl.DataFrame:  # fmt: skip
+    """Batters late for every start, as judged by one pair of models."""
+    pen = value.Relief(reliever, world.pen.profile, world.pen.levels)
+    found = value.pull_timing(value.decision_values(frame, starter, pen, world.reach), choices)
+    seasons = frame.select(*SIDE, "season").unique()
+    return found.join(seasons, on=SIDE).select(*KEYS, "season", "batters_late").sort(KEYS)
 
-    def average(one: outcome.Model, other: outcome.Model) -> float:
-        pen = value.Relief(other, world.pen.profile, world.pen.levels)
-        found = value.decision_values(frame, one, pen, world.reach)
-        return value.pull_timing(found, choices)["batters_late"].mean()
 
-    best = average(starter, reliever)
+def recover(world: World, choices: value.Choices, league: League, blocks: Sequence[outcome.Block],
+            draws: int, rng: np.random.Generator
+            ) -> tuple[pl.DataFrame, list[pl.DataFrame]]:  # fmt: skip
+    """Batters late from the simulated results alone, then again from resampled pitchers."""
+    starter, reliever = outcome.fit(league.seen, blocks), outcome.fit(league.rested, BLOCKS)
     pairs = zip(
-        value.resampled(rows, starter, draws, rng),
-        value.resampled(rested, reliever, draws, rng, cluster="pitcher"),
+        value.resampled(league.seen, starter, draws, rng),
+        value.resampled(league.rested, reliever, draws, rng, cluster="pitcher"),
         strict=True,
     )
-    low, high = value.interval(np.array([average(*pair) for pair in pairs]))
-    return best, float(low), float(high)
+    best = timing(world, choices, league.frame, starter, reliever)
+    return best, [timing(world, choices, league.frame, *pair) for pair in pairs]
 
 
-SCENARIOS = {  # habit in batters, spread of form, how much the manager acts on form
-    "no habit": (0.0, 0.0, 0.0),
-    "small, late": (1.0, 0.0, 0.0),
-    "large, late": (4.0, 0.0, 0.0),
-    "large, early": (-4.0, 0.0, 0.0),
-    "no habit, manager sees form": (0.0, 0.15, 3.0),
-}
+def score(planted: pl.DataFrame, found: pl.DataFrame, draws: Sequence[pl.DataFrame],
+          sees_form: dict[str, float]) -> dict[str, float]:  # fmt: skip
+    """How close the recovered team figures are to the planted ones."""
+    truth = value.against_league(planted, [])
+    teams = value.against_league(found, draws).join(truth, on=TEAM_SEASON, suffix="_true")
+    miss = pl.col("batters_late") - pl.col("batters_late_true")
+    readers = pl.col("pitteam").is_in([team for team, size in sees_form.items() if size > 0])
+    x, y = teams["batters_late_true"].to_numpy(), teams["batters_late"].to_numpy()
+    summary = teams.select(
+        miss.pow(2).mean().sqrt().alias("typical_miss"),
+        (miss.abs() <= 1.96 * pl.col("error")).mean().alias("covered"),
+        (miss.filter(readers).mean() - miss.filter(~readers).mean()).alias("reader_bias"),
+    ).row(0, named=True)
+    return {
+        "league_bias": found["batters_late"].mean() - planted["batters_late"].mean(),
+        "interval": 1.96 * teams["error"].mean(),
+        "slope": float(np.polyfit(x, y, 1)[0]),
+        "correlation": float(np.corrcoef(x, y)[0, 1]),
+        **{name: float("nan") if v is None else v for name, v in summary.items()},
+    }
+
+
+# How many batters sooner a team pulls per standard deviation of bad form that only it can see.
+LEAGUES = {"nobody sees form": (0.0, 0.0), "half the teams see form": (0.0, 3.0),
+           "every team sees some form": (1.5, 1.5), "every team sees form": (3.0, 3.0)}  # fmt: skip
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -171,18 +221,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--cost", type=float, required=True, help="bullpen cost in runs")
     parser.add_argument("--cap", type=int, required=True, help="batters projected past the exit")
     parser.add_argument("--starts", type=int, default=30_000)
-    parser.add_argument("--draws", type=int, default=20)
+    parser.add_argument("--draws", type=int, default=8)
     parser.add_argument("--seed", type=int, default=2026)
     args = parser.parse_args(argv)
     rng = np.random.default_rng(args.seed)
     choices = value.Choices(args.cost, args.cap)
     world = load_world(data_dir(), args.starts, rng)
-    none = None
-    for name, scenario in SCENARIOS.items():
-        frame, seen, planted = simulate(world, choices, *scenario, rng)
-        found, low, high = recover(world, choices, frame, seen, args.draws, rng)
-        none = planted if none is None else none
-        verdict = "found" if low <= planted <= high else "MISSED"
-        print(f"{name:<30} planted {planted - none:+.2f}  recovered {found - none:+.2f} "
-              f"({low - none:+.2f} to {high - none:+.2f})  {verdict}", flush=True)  # fmt: skip
+    teams = world.path["pitteam"].unique().sort().to_list()
+    for name, sizes in LEAGUES.items():
+        sees_form = {team: sizes[i % 2] for i, team in enumerate(teams)}
+        league = simulate(world, choices, sees_form, rng)
+        for pipeline, blocks in PIPELINES.items():
+            found, draws = recover(world, choices, league, blocks, args.draws, rng)
+            result = score(league.planted, found, draws, sees_form)
+            print(f"{name}, {pipeline}: " + ", ".join(f"{k} {v:+.2f}" for k, v in result.items()),
+                  flush=True)  # fmt: skip
     return 0

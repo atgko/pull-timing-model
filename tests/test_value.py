@@ -193,27 +193,70 @@ def test_resampling_moves_the_fit_a_little():
     first = fitted.fitted.coefficients[:, 0]  # strikeouts, the most common result after outs
     gaps = [np.abs(r.fitted.coefficients[:, 0] - first).max() for r in refits]
     assert all(0 < gap < 2 for gap in gaps)
-    low, high = value.interval(np.arange(101.0))
-    assert (low, high) == (2.5, 97.5)
+
+
+def team_starts(late, season=2017, starters=5):
+    """Ten starts per team, split over its starters."""
+    return pl.DataFrame([
+        {"gid": f"{team}{i}", "pitteam": team, "season": season, "batters_late": value,
+         "starter": f"{team}{i % starters}"}
+        for team, values in late.items() for i, value in enumerate(values)
+    ])  # fmt: skip
+
+
+def test_teams_are_measured_against_the_league_that_season():
+    early = team_starts({"A": [1.0] * 10, "B": [3.0] * 10})
+    later = team_starts({"A": [11.0] * 10, "B": [13.0] * 10}, season=2018)
+    teams = value.against_league(pl.concat([early, later]), [])
+    assert teams["batters_late"].to_list() == [-1.0, -1.0, 1.0, 1.0]
+
+
+def test_error_grows_when_a_starter_repeats_and_when_refits_disagree():
+    ups_and_downs = [2.0, -2.0] * 5
+    alike = value.against_league(team_starts({"A": ups_and_downs}, starters=2), [])["error"][0]
+    mixed = value.against_league(team_starts({"A": ups_and_downs}, starters=5), [])["error"][0]
+    assert alike > mixed
+    best = team_starts({"A": ups_and_downs, "B": ups_and_downs})
+    draws = [team_starts({"A": [shift] * 10, "B": [0.0] * 10}) for shift in (-4.0, 4.0)]
+    alone = value.against_league(best, [])["error"]
+    assert (value.against_league(best, draws)["error"] > alone).all()
+
+
+def with_day(plain):
+    names = (*plain.names, "day")
+    extra = np.vstack([plain.fitted.coefficients, np.full(len(KINDS) - 1, 0.01)])
+    return outcome.Model(outcome.WITH_DAY, names, multinomial.Fit(extra, np.eye(1)))
 
 
 @pytest.fixture
 def world():
     rng = np.random.default_rng(5)
-    path = window_frame(rng, 300, faced=planted.LONGEST)
+    path = window_frame(rng, 300, faced=planted.LONGEST).with_columns(
+        pl.format("T{}", pl.col("gid").str.slice(1).cast(pl.Int64) % 6).alias("pitteam")
+    )
     rested = simulated(rng, 3_000).with_columns(pl.col("starter").alias("pitcher"))
-    return planted.World(path, rested, bullpen(-0.1, count=300), model(), np.ones((4, 3)))
+    pen = bullpen(-0.1, count=300)
+    teams = path.select("gid", "pitteam").unique()
+    profile = pen.profile.drop("pitteam").join(teams, on="gid")
+    pen = value.Relief(pen.model, profile, pen.levels)
+    return planted.World(path, rested, pen, model(), with_day(model()), np.ones((4, 3)))
 
 
-def test_planted_habit_orders_leagues_correctly(world):
-    def league_average(shift):
-        rng = np.random.default_rng(6)
-        frame, seen, answer = planted.simulate(world, CHOICES, shift, 0.0, 0.0, rng)
-        assert frame.filter(pl.col("projected") > 0)["projected"].max() == CHOICES.cap
-        assert seen[0]["kind"].null_count() == 0
-        return answer
+def test_planted_habits_order_teams_correctly(world):
+    sees = {f"T{i}": 0.0 for i in range(6)}
+    league = planted.simulate(world, CHOICES, sees, np.random.default_rng(6))
+    assert league.frame.filter(pl.col("projected") > 0)["projected"].max() == CHOICES.cap
+    assert league.seen["kind"].null_count() == 0
+    by_team = dict(league.planted.group_by("pitteam").agg(pl.col("batters_late").mean()).rows())
+    early, usual, late = (by_team[f"T{i}"] + by_team[f"T{i + 3}"] for i in range(3))
+    assert early < usual < late
 
-    assert league_average(-4.0) < league_average(0.0) < league_average(4.0)
+
+def test_day_stops_moving_once_the_starter_is_out(world):
+    sees = {f"T{i}": 0.0 for i in range(6)}
+    frame = planted.simulate(world, CHOICES, sees, np.random.default_rng(6)).frame
+    after = frame.filter((pl.col("projected") > 0) | pl.col("pulled"))
+    assert after.group_by("gid").agg(pl.col("day").n_unique())["day"].max() == 1
 
 
 def test_tilt_keeps_chances_adding_to_one():
@@ -223,10 +266,11 @@ def test_tilt_keeps_chances_adding_to_one():
     assert tilted[1, 7] > tilted[0, 7]
 
 
-def test_command_needs_the_choices_and_reports_each_scenario(world, monkeypatch, capsys):
+def test_command_needs_the_choices_and_reports_each_league(world, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         planted.main([])
     monkeypatch.setattr(planted, "load_world", lambda *_: world)
-    monkeypatch.setattr(planted, "SCENARIOS", {"no habit": (0.0, 0.0, 0.0)})
+    monkeypatch.setattr(planted, "LEAGUES", {"half see": (0.0, 3.0)})
     assert planted.main(["--cost", "0.02", "--cap", "3", "--draws", "2"]) == 0
-    assert "no habit" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "half see, current model" in printed and "half see, with day so far" in printed

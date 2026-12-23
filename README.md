@@ -70,7 +70,7 @@ Needs the decision points and reliever ratings. Held-out seasons are never loade
 
 ## Planted-effect test
 
-`uv run pull-timing-planted --cost 0.02 --cap 6` simulates leagues with known pull-timing habits and checks that the pipeline finds them. Both settings are required on purpose. The first run did not pass: see [docs/planted-effects.md](docs/planted-effects.md).
+`uv run pull-timing-planted --cost 0.02 --cap 6` simulates leagues where teams have known pull-timing habits and checks that the pipeline finds them. Both settings are required on purpose. It passes in part: see [docs/planted-effects.md](docs/planted-effects.md).
 
 ## Checking pitch counts
 

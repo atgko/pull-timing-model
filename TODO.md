@@ -9,30 +9,28 @@ What's next on the model, in order. Last updated 2026-12-23.
 ## Decided 2026-12-23
 
 - **Hidden form:** report teams against the league average only. No claim that managers as a group are early or late.
-- **Gate 1:** the pass marks stay as they are.
-- **Projecting past the exit:** up to 6 batters, no extra fatigue.
-- **Exits:** leave out injuries and ejections.
+- **Gate 1:** the pass marks stay. A miss is published as it is. Any rework becomes version 2, tested on a season not used yet.
+- **Bullpen cost:** 0.02 runs, shown from 0 to 0.05.
+- **Actual runs:** shown beside the score, not in it.
+- **Projecting past the exit:** up to 6 batters, no extra fatigue. Also show 3 and 9.
+- **Left out:** injuries, ejections and bullpen days. Four Blue Jays close calls stay in, shown both ways.
 
 ## Needs your review
 
-Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing has been calculated from real starts, so these choices are still blind.
+Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing has been calculated from real starts.
 
-- [ ] **1. If Gate 1 is missed:** proposed: publish the result as it is, then treat any rework as version 2 and test it on a season not used yet
-- [ ] **2. Bullpen cost:** 0.02 runs, shown from 0 to 0.05. This is the cost to tomorrow's bullpen, separate from runs scored today. See [docs/bullpen-cost-evidence.md](docs/bullpen-cost-evidence.md).
-- [ ] **3. Actual runs:** proposed: show them beside the score, not in it
-- [ ] **4. Bullpen days:** proposed: leave out a start when most of his last five appearances that season were in relief and none passed 59 pitches. The current rule misses about 70 to 110 of these in a full season.
-- [ ] **5. Four Blue Jays judgment calls** in [docs/jays-exits.md](docs/jays-exits.md). Proposed: keep them in and show results both ways.
-- [ ] **6. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
-- [ ] **7. What counts as a result worth writing about,** including a null result
+- [ ] **1. Headline measure.** One team-season carries about ±1.9 batters, so few teams would stand out. **Proposed:** test runs gained or lost by pull timing as the headline, with batters early or late beside it. This changes the PRD. See [docs/planted-effects.md](docs/planted-effects.md).
+- [ ] **2. Add the day so far to the model?** It passed the rule set beforehand and clears every 2023 baseline, but the PRD leaves it out. **Proposed:** yes. See [docs/outcome-model-2023.md](docs/outcome-model-2023.md).
+- [ ] **3. Lauer, April 5, 2026:** two innings while ill. Leave him out? See [docs/jays-exits.md](docs/jays-exits.md).
+- [ ] **4. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
+- [ ] **5. What counts as a result worth writing about,** including a null result
 
 ## Pick up here
 
-- [ ] **Fix the intervals.** Use more refits, handle the first-crossing problem, and include uncertainty in each pitcher's true talent
-- [ ] **Estimate how much form matters:** does a starter's day so far predict his next batters, in 2015 to 2022?
-- [ ] **Rerun the planted-effect test on team comparisons,** including teams that read form better than others. See [docs/planted-effects.md](docs/planted-effects.md).
+- [ ] **Test runs as the headline measure** in the planted-effect test, if you agree to 1
+- [ ] **Switch on the day so far,** if you agree to 2, then rescore
 - [ ] **Sensitivity checks:** one-batter window, cost range, reliever actually used, regression strength
-- [ ] **Apply the confirmed Blue Jays exits** to the data
-- [ ] **Pulled versus not-pulled comparison** (full version only). Held back because it would hint at league results before the bullpen cost is set.
+- [ ] **Pulled versus not-pulled comparison** (full version only). Held back until the model is frozen, because it would hint at league results.
 - [ ] **Finish the model card** ([draft](docs/model-card.md))
 
 ## Then
@@ -62,3 +60,7 @@ Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing
 - [x] Baselines built and scored on 2023, now with park and home or road
 - [x] Outcome model built. Handedness kept; bullpen state, velocity and boosting dropped
 - [x] Reliever model, decision value and pull point written and tested on made-up data
+- [x] Bullpen days flagged and left out for every team
+- [x] Day-to-day form measured ([docs/form.md](docs/form.md))
+- [x] Intervals rebuilt, and the planted-effect test redone on team comparisons
+- [x] Blue Jays exits recorded in code

@@ -11,7 +11,7 @@ The information used here was obtained free of charge from and is copyrighted by
 Interested parties may contact Retrosheet at "www.retrosheet.org".
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -143,6 +143,45 @@ def resampled(rows: pl.DataFrame, fitted: outcome.Model, draws: int, rng: np.ran
         )
 
 
-def interval(draws: Array) -> tuple[float, float]:
-    low, high = np.quantile(draws, [0.025, 0.975], axis=0)
-    return low, high
+def against_league(starts: pl.DataFrame, draws: Sequence[pl.DataFrame]) -> pl.DataFrame:
+    """Each team-season's average batters late, minus the league's, with a standard error.
+
+    The error has two parts. One is how much the figure differs between refitted models (draws).
+    The other is how much it varies between the team's own starters. Starts are grouped by
+    starter, so a rating that is wrong all season counts once rather than thirty times.
+
+    Refits are used only for their spread. Extra noise makes a first crossing come sooner, so
+    their average sits away from the estimate and percentiles would be off centre.
+    """
+    group = ["pitteam", "season"]
+
+    def relative(frame: pl.DataFrame) -> pl.DataFrame:
+        league = pl.col("batters_late").mean().over("season")
+        return frame.with_columns((pl.col("batters_late") - league).alias("gap"))
+
+    each = relative(starts)
+    teams = each.group_by(group).agg(pl.col("gap").mean().alias("batters_late"),
+                                     pl.len().alias("starts"))  # fmt: skip
+    between = (
+        each.join(teams.select(*group, pl.col("batters_late").alias("team")), on=group)
+        .group_by(*group, "starter")
+        .agg((pl.col("gap") - pl.col("team")).sum().alias("total"))
+        .group_by(group)
+        .agg(pl.col("total").pow(2).sum().alias("squares"), pl.len().alias("arms"))
+    )
+    correction = pl.col("arms") / (pl.col("arms") - 1).clip(1)
+    teams = teams.join(between, on=group).with_columns(
+        (pl.col("squares") * correction / pl.col("starts") ** 2).alias("variance")
+    )
+    if draws:
+        spread = (
+            pl.concat(relative(d).group_by(group).agg(pl.col("gap").mean()) for d in draws)
+            .group_by(group)
+            .agg(pl.col("gap").var().fill_null(0.0).alias("model_variance"))
+        )
+        teams = teams.join(spread, on=group).with_columns(
+            (pl.col("variance") + pl.col("model_variance")).alias("variance")
+        )
+    return teams.select(
+        *group, "starts", "batters_late", pl.col("variance").sqrt().alias("error")
+    ).sort(group)

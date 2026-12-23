@@ -7,6 +7,8 @@ the same start. Few starters are gone by then, so managers' choices barely matte
 Whatever the two halves share is form, plus two things that are not form: ratings that are off
 for weeks at a time, and conditions both starters share. Each is measured separately.
 
+If managers act on form, this comes out a little low, because hittable starters leave sooner.
+
 Uses 2015 to 2022 only, and shows no pull timing.
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet.
@@ -25,17 +27,17 @@ from pull_timing.plays import SIDE
 from pull_timing.results import load_results
 
 EARLY, LATE = (1, 8), (11, 18)  # a gap keeps one rally from counting in both halves
+DAY_SHRINKAGE = 240.0  # average batters mixed in with the day so far
 START = [*SIDE, "season", "date", "pitcher"]
 
 
 def starter_rows(results: pl.DataFrame, first: int) -> pl.DataFrame:
-    """The first 18 batters of every start from a season on, ready for the model."""
+    """Every batter each starter faced from a season on, ready for the model."""
     faced = (
         results.filter(~pl.col("relief"), pl.col("season") >= first)
         .filter(pl.col("gametype") == "regular")
         .sort(*SIDE, "pa_number")
         .with_columns((pl.int_range(pl.len()).over(SIDE) + 1).alias("batter_number"))
-        .filter(pl.col("batter_number") <= LATE[1])
     )
     who = {name: faced.select("season", "date", pl.col(name).alias("player")).unique()
            for name in ("pitcher", "batter")}  # fmt: skip
@@ -66,6 +68,20 @@ def starter_rows(results: pl.DataFrame, first: int) -> pl.DataFrame:
             pl.lit(0).alias("step"),
         )
     )
+
+
+def add_day(rows: pl.DataFrame, faced: pl.DataFrame, model: outcome.Model) -> pl.DataFrame:
+    """Add the starter's surprise per batter before each decision point, pulled toward zero."""
+    surprise = faced["woba"].to_numpy() - outcome.predict(faced, model) @ outcome.WEIGHTS
+    so_far = pl.col("surprise").cum_sum().over(SIDE, order_by="pa_number")
+    before = faced.select(
+        *SIDE, (pl.col("pa_number") + 1).alias("pa_number"),
+        day=pl.Series("surprise", surprise), number="batter_number",
+    ).rename({"day": "surprise"}).select(
+        *SIDE, "pa_number", (so_far / (pl.col("number") + DAY_SHRINKAGE)).alias("day")
+    )  # fmt: skip
+    joined = rows.join(before, on=[*SIDE, "pa_number"], how="left", maintain_order="left")
+    return joined.with_columns(pl.col("day").fill_null(0.0))
 
 
 def halves(rows: pl.DataFrame, model: outcome.Model) -> pl.DataFrame:
@@ -133,7 +149,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     first, last = baselines.TRAIN_YEARS
     results = load_results(data_dir(), range(baselines.HISTORY_YEAR, last + 1))
     rows = starter_rows(results, first)
-    model = outcome.fit(rows, outcome.VERSIONS[outcome.CHOSEN])
+    early_rows = rows.filter(pl.col("batter_number") <= LATE[1])
+    rows, model = early_rows, outcome.fit(early_rows, outcome.VERSIONS[outcome.CHOSEN])
     for name, pairs in shared_parts(halves(rows, model)).items():
         best, error = shared_variance(pairs)
         low, high = best - 1.96 * error, best + 1.96 * error

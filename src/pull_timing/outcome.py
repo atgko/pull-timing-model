@@ -70,6 +70,11 @@ def bullpen(rows: pl.DataFrame) -> dict[str, Array]:
     }
 
 
+def day_so_far(rows: pl.DataFrame) -> dict[str, Array]:
+    """How the starter's day has gone against expectation. See form.add_day."""
+    return {"day": rows["day"].to_numpy() / SPLIT_UNIT}
+
+
 Block = Callable[[pl.DataFrame], dict[str, Array]]
 VERSIONS: dict[str, tuple[Block, ...]] = {
     "core": (core,),
@@ -77,6 +82,7 @@ VERSIONS: dict[str, tuple[Block, ...]] = {
     "with bullpen": (core, bullpen),
 }
 CHOSEN = "with handedness"
+WITH_DAY = (core, handedness, day_so_far)  # passed its trial, but waits for approval
 
 
 @dataclass(frozen=True)
