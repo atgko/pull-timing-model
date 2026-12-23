@@ -17,6 +17,8 @@ def decision(number, **changes):
         "season": 2017, "date": date(2017, 5, 1), "gid": "g1", "pitteam": "B",
         "pa_number": number, "lp": 8, "inning": 5, "starter": "ace", "pulled": False, "pitches": 80,
         "batters_faced": 20, "lead": 0, "out_woba": 0.0, "level": 0.32, "starter_gap": 0.0,
+        "out_kind": "out", "vis_home": 1, "park": 0.0, "site": "X", "starter_hand": "R",
+        "bullpen_pitches_2d": 40, **{f"next_{n}_bats": "L" for n in (1, 2, 3)},
         "next_1": "h1", "next_2": "h2", "next_3": "h3",
         "next_1_gap": 0.01, "next_2_gap": 0.02, "next_3_gap": 0.03,
         **{f"next_{n}_pitcher": 0.0 for n in (1, 2, 3)},
@@ -61,6 +63,7 @@ def simulated(rng, step=0.1, count=20_000):
         "starter": [f"p{i % 200}" for i in range(count)], "step": 0, "level": 0.32, "slot": rng.integers(0, 9, count),
         "actual": actual, "starter_gap": starter, "batter_gap": batter, "third_time": third,
         "pitcher_batting": (rng.random(count) < 0.05).astype(float),
+        "park": rng.normal(0, 0.01, count), "home_batting": rng.integers(0, 2, count).astype(float),
         "past_limit": 0.0 * third + rng.integers(0, 2, count),
         "manager_score": rng.normal(0, 1, count),
     })  # fmt: skip
@@ -146,7 +149,7 @@ def fake_inputs(monkeypatch, tmp_path):
                      gametype="regular", **dict.fromkeys(baselines.EXCLUDE, False))
             for i in range(200)
         ]  # fmt: skip
-        frame = pl.DataFrame(rows).drop("level", "starter_gap", "^next_._gap$", "^next_._pitcher$")
+        frame = pl.DataFrame(rows).drop("level", "starter_gap", "park", "^next_._gap$", "^next_._pitcher$")
         frame.write_parquet(folder / f"{year}.parquet")
     asked = []
 
@@ -163,6 +166,9 @@ def fake_inputs(monkeypatch, tmp_path):
     monkeypatch.setattr(baselines, "data_dir", lambda: tmp_path)
     monkeypatch.setattr(baselines.relievers, "load_outings", outings)
     monkeypatch.setattr(baselines, "load_batting", batting)
+    monkeypatch.setattr(baselines, "load_results", lambda _, years: asked.extend(years))
+    monkeypatch.setattr(baselines, "park_factors", lambda _, years: pl.DataFrame(
+        {"season": years, "site": "X", "park": 0.01}, schema_overrides={"season": pl.Int64}))
     return asked
 
 

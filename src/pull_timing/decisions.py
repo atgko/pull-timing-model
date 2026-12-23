@@ -196,7 +196,7 @@ def build_season(root: Path, year: int) -> pl.DataFrame:
             (pl.col("inning") > pl.col("scheduled_innings")).alias("flag_extra_innings"),
             (pl.col("hits") == 0).alias("no_hitter"),
         )
-        .drop("resumed")
+        .drop("resumed", "bathand", "pithand")
         .sort("date", "gid", "pitteam", "pa_number")
     )
 

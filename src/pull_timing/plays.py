@@ -15,10 +15,12 @@ from pull_timing.retrosheet import season_file
 SIDE = ["gid", "pitteam"]
 LINEUP = [f"l{slot}" for slot in range(1, 10)]
 TEXT = ["gid", "date", "gametype", "batteam", "pitteam", "batter", "bat_f", "pitcher", "event",
-        "br1_pre", "br2_pre", "br3_pre", *LINEUP]  # fmt: skip
+        "br1_pre", "br2_pre", "br3_pre", "bathand", "pithand", *LINEUP]  # fmt: skip
 NUMBERS = ["pn", "inning", "vis_home", "lp", "nump", "pa", "outs_pre", "outs_post", "score_v",
            "score_h", "runs", "single", "double", "triple", "hr", "walk", "iw", "hbp", "sh",
-           "xi"]  # fmt: skip
+           "xi", "k"]  # fmt: skip
+PLAY_COLUMNS = [*TEXT, *NUMBERS, "top_bot"]  # the other 140 or so are never used
+KINDS = ["out", "strikeout", "walk", "hbp", "single", "double", "triple", "hr"]
 # 2019 weights for every season, as in Brill, Deshpande and Wyner.
 WOBA = {"unintentional_walk": 0.69, "hbp": 0.719, "single": 0.87, "double": 1.217,
         "triple": 1.529, "hr": 1.94}  # fmt: skip
@@ -28,8 +30,10 @@ def read_table(root: Path, year: int, name: str) -> pl.DataFrame:
     archive = season_file(root, year)
     if archive is None:
         raise FileNotFoundError(f"no Retrosheet archive for {year}")
+    columns = PLAY_COLUMNS if name == "plays" else None
     with zipfile.ZipFile(archive) as file:
-        return pl.read_csv(io.BytesIO(file.read(f"{year}{name}.csv")), infer_schema=False)
+        content = io.BytesIO(file.read(f"{year}{name}.csv"))
+    return pl.read_csv(content, infer_schema=False, columns=columns)
 
 
 def clean_plays(raw: pl.DataFrame) -> pl.DataFrame:
@@ -69,7 +73,14 @@ def plate_appearances(plays: pl.DataFrame) -> pl.DataFrame:
         ((pl.col("pa") == 1) & (pl.col("iw") + pl.col("sh") + pl.col("xi") == 0)).alias("counts"),
     )
     at_start = ["date", "gametype", "batteam", "inning", "vis_home", "lp", "batter", "pitcher",
-                "outs_pre", "score_v", "score_h", "resumed", *LINEUP]  # fmt: skip
+                "outs_pre", "score_v", "score_h", "resumed", "bathand", "pithand",
+                *LINEUP]  # fmt: skip
+    kind = pl.coalesce(
+        *[pl.when(pl.col(column).max() == 1).then(pl.lit(name)) for name, column in
+          (("hr", "hr"), ("triple", "triple"), ("double", "double"), ("single", "single"),
+           ("hbp", "hbp"), ("walk", "walk"), ("strikeout", "k"))],
+        pl.lit("out"),
+    )  # fmt: skip
     return (
         scored.group_by(*SIDE, "pa_number", maintain_order=True)
         .agg(
@@ -79,6 +90,7 @@ def plate_appearances(plays: pl.DataFrame) -> pl.DataFrame:
             pl.col("pitcher").last().alias("out_last_pitcher"),
             (pl.col("pa").max() == 1).alias("out_finished"),
             pl.when(pl.col("counts").any()).then(pl.col("woba").sum()).alias("out_woba"),
+            pl.when(pl.col("counts").any()).then(kind).alias("out_kind"),
             pl.col("hit").sum().alias("out_hits"),
             pl.col("free_pass").sum().alias("out_free_passes"),
             pl.col("runs").sum().alias("out_runs"),

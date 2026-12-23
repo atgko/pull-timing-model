@@ -2,7 +2,7 @@
 
 A model that judges whether MLB managers pull starting pitchers too early or too late, reported as "batters early or late" with an uncertainty range. It starts with the Blue Jays and covers all 30 teams, released as a season-end "Wrapped" style report.
 
-Status: planning.
+Status: the outcome model is built and scored on 2023. It is not validated yet, and no team results have been produced.
 
 ## Setup
 
@@ -58,6 +58,15 @@ uv run pull-timing-baselines --tune   # compare talent settings on 2016 to 2022
 ```
 
 Needs the decision-point dataset. Held-out seasons are never loaded. Results are in [docs/baselines-2023.md](docs/baselines-2023.md).
+
+## Outcome model
+
+```powershell
+uv run pull-timing-outcome           # fit on 2015 to 2022, score on 2023
+uv run pull-timing-outcome --trial   # test handedness and bullpen state
+```
+
+Needs the decision points and reliever ratings. Held-out seasons are never loaded. Results are in [docs/outcome-model-2023.md](docs/outcome-model-2023.md).
 
 ## Checking pitch counts
 

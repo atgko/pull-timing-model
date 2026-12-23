@@ -151,7 +151,7 @@ def test_command_builds_a_season(tmp_path, monkeypatch, capsys):
     folder = tmp_path / "raw" / "retrosheet"
     folder.mkdir(parents=True)
     tables = {
-        "plays": raw([play(n, n, pitcher="ace" if n < 20 else "arm") for n in range(1, 28)]),
+        "plays": raw([play(n, n, "ace" if n < 20 else "arm", top_bot="1") for n in range(1, 28)]),
         "allplayers": pl.DataFrame({"id": [*HOME, "ace"], "bat": "R", "throw": "R"}),
         "gameinfo": pl.DataFrame(
             {"gid": ["AAA201704030"], "site": "X", "usedh": "true", "number": "0",
