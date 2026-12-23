@@ -1,6 +1,6 @@
 # Baselines, scored on 2023
 
-**Date:** 2026-12-22. Fitted on 2015 to 2022, scored on 2023 (62,900 decision points). 2024 and later were not loaded.
+**Date:** 2026-12-22. Fitted on 2015 to 2022, scored on 2023 (62,863 decision points). 2024 and later were not loaded.
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
 
@@ -11,10 +11,10 @@ All four baselines know the starter's talent, each hitter's talent, the lineup s
 
 | Baseline | Effect added (wOBA points) | Error | Improvement over talent only | Calibration slope |
 | --- | --- | --- | --- | --- |
-| Talent only | | 237.73 | | 0.81 ± 0.14 |
-| 100 pitches | -14.3 ± 9.7 | 237.73 | -0.00 ± 0.02 | 0.81 ± 0.14 |
-| **Third time through** | **+6.3 ± 3.1** | **237.61** | **0.12 ± 0.06** | **0.84 ± 0.13** |
-| Manager (pitch count and lead) | 1.3 ± 0.9 per unit of score | 237.65 | 0.09 ± 0.04 | 0.83 ± 0.14 |
+| Talent only | | 237.69 | | 0.81 ± 0.14 |
+| 100 pitches | -14.3 ± 9.7 | 237.69 | -0.00 ± 0.02 | 0.81 ± 0.14 |
+| **Third time through** | **+6.3 ± 3.1** | **237.56** | **0.12 ± 0.06** | **0.84 ± 0.13** |
+| Manager (pitch count and lead) | 1.3 ± 0.9 per unit of score | 237.60 | 0.09 ± 0.04 | 0.83 ± 0.14 |
 
 ± is a 95% margin, clustered by pitcher. Error is squared wOBA error per batter, times 1,000. Lower is better.
 

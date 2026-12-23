@@ -35,7 +35,7 @@ Requests run one at a time with a pause between them. Finished days are cached, 
 ## Decision-point dataset
 
 ```powershell
-uv run pull-timing-retrosheet   # download the season files, 2014 to 2026
+uv run pull-timing-retrosheet   # download the season files, 2014 to 2026, and the ejections list
 uv run pull-timing-decisions    # build one Parquet file per season, 2015 to 2026
 ```
 
@@ -67,6 +67,10 @@ uv run pull-timing-outcome --trial   # test handedness and bullpen state
 ```
 
 Needs the decision points and reliever ratings. Held-out seasons are never loaded. Results are in [docs/outcome-model-2023.md](docs/outcome-model-2023.md).
+
+## Planted-effect test
+
+`uv run pull-timing-planted --cost 0.02 --cap 6` simulates leagues with known pull-timing habits and checks that the pipeline finds them. Both settings are required on purpose. The first run did not pass: see [docs/planted-effects.md](docs/planted-effects.md).
 
 ## Checking pitch counts
 
