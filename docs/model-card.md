@@ -1,6 +1,6 @@
 # Model card
 
-**Date:** 2026-12-23. **Status: complete except for results.** Gate 1 has not been run, and no team or league pull timing has been seen. What is fixed is in [freeze.md](freeze.md).
+**Date:** 2026-12-23. **Status: Gate 1 missed on calibration.** The model beat every pull rule on 2024 and 2025, but its slope was 0.82 ± 0.10 against a target of 0.9 to 1.1 ([gate-1.md](gate-1.md)). Runs lost to timing should be read with that in mind. Exits against the average manager do not depend on it. Results: [results-2026.md](results-2026.md).
 
 ## What it does
 It answers two questions, always as a team against the league average.
@@ -11,7 +11,7 @@ It answers two questions, always as a team against the league average.
 It reports what the numbers favoured. It does not say a manager was wrong.
 
 ## Data
-- **Retrosheet**, regular seasons. Fitted on 2015 to 2022 and tuned on 2023. 2024 and 2025 are held out. 2014 is used only for early ratings.
+- **Retrosheet**, regular seasons. Fitted on 2015 to 2022 and tuned on 2023. 2024 and 2025 were held out for Gate 1. 2014 is used only for early ratings.
 - **Baseball Savant**, 2017, 2023 and 2026, for data checks and the velocity test. Nothing from Savant is in the model.
 - **Left out:** openers, bullpen days, likely injuries, ejections, suspended games, extra innings and the postseason. Late no-hit bids are listed on their own.
 
@@ -28,6 +28,7 @@ It reports what the numbers favoured. It does not say a manager was wrong.
 Ratings use earlier dates only. **Tested and dropped:** velocity lost, bullpen state, and a boosted model.
 
 ## How well it does so far
+- **Starters, 2024 and 2025 (never seen before):** better than every baseline, by 0.31 ± 0.21 over "third time through". Slope 0.82 ± 0.10, so predictions are spread too wide.
 - **Starters, 2023:** better than all four baselines, but only just over "third time through" (0.35 ± 0.31). The day so far was added after a near miss on this season, so it is not a clean test. Calibration slope 0.81 ± 0.12, short of the 0.9 target.
 - **Starters, four earlier seasons, before the day so far was added:** gain 0.37 ± 0.15, slope 0.96 ± 0.05. Some settings were tuned on those years.
 - **Relievers, five seasons from 2018 to 2023:** slopes 0.87 to 0.98, each ± 0.15 to 0.18. Average error 0 to 4 wOBA points, in the direction of making relievers look slightly worse than they were.

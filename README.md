@@ -2,7 +2,7 @@
 
 A model of when MLB managers pull their starting pitchers. It reports which teams pull earlier or later than the average manager would in the same spots, and what that timing cost in expected runs, each with an uncertainty range. It starts with the Blue Jays and covers all 30 teams, released as a season-end "Wrapped" style report.
 
-Status: the outcome model is built and scored on 2023. It is not validated yet, and no team results have been produced.
+Status: first results are in. Nine of 30 teams differ from the average manager over 2015 to 2025, and the Blue Jays are average ([results](docs/results-2026.md)). The outcome model missed one of its two pass marks ([Gate 1](docs/gate-1.md)).
 
 ## Setup
 

@@ -23,6 +23,8 @@ The day so far was tried after the near miss was known, so 2023 is no longer a c
 
 This table was made before the day so far was added. With it, the slopes barely change (see below).
 
+**Update after Gate 1:** the slope was 0.82 in both 2024 and 2025, so it was not just the season. The answer below was wrong.
+
 Mostly the season, on this evidence. Each earlier season below was predicted using only the seasons before it:
 
 | Season | Gain over third time through | Model's slope | Baseline's slope |

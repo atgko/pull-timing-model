@@ -17,38 +17,37 @@ What's next on the model, in order. Last updated 2026-12-23.
 - **Day so far:** goes into the model.
 - **What the project reports:** exits against the average manager first, then runs lost to timing. The PRD is updated.
 
+## Results are in
+
+Nine of 30 teams stand out over 2015 to 2025. The Rays and Dodgers are quickest, and the Blue Jays are average. Gate 1 was missed on calibration. See [docs/results-2026.md](docs/results-2026.md) and [docs/gate-1.md](docs/gate-1.md).
+
 ## Needs your review
 
-Work is on the branch `feat/outcome-model`, not pushed or merged. No team or league pull timing has been calculated from real starts.
-
-- [ ] **1. Agree the freeze:** [docs/freeze.md](docs/freeze.md) fixes the model, what counts as a result, and runs lost as a supporting line. Then Gate 1 runs once.
-- [ ] **2. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
+- [ ] **1. LinkedIn post:** [draft](docs/linkedin-post.md) and [chart](docs/images/league-chart.png). Make it sound like you.
+- [ ] **2. Merge and publish the repo?** Work is on `feat/outcome-model`, not pushed.
 
 ## Pick up here
 
-- [ ] **Late no-hit bids as their own section** (the report already lists them separately): about 20 to 45 starts a full season reach the 7th. Blue Jays 2026: Cease (July 8, August 22) and Soriano (September 14).
-- [ ] **Two sensitivity checks left,** after Gate 1: reliever actually used, regression strength
-- [ ] **Pulled versus not-pulled comparison** (full version only). Held back until the model is frozen, because it would hint at league results.
+- [ ] **Blue Jays both ways:** with and without the hand-checked injury exits and close calls
+- [ ] **Two sensitivity checks:** reliever actually used, regression strength
+- [ ] **Web story** on the portfolio site, from `results/league.json`
+- [ ] **Pulled versus not-pulled comparison** (full version only)
+- [ ] **Version 2:** fix the calibration, tested on a season not used yet
 
-## Then
-
-- [ ] **Freeze the model, then run Gate 1 once** on 2024 and 2025
-- [ ] **Only then:** Blue Jays 2026 deep dive, 2025 spotlight and league chart
-- [ ] **LinkedIn post:** one chart of all 30 teams, Blue Jays highlighted, and the main finding
-
-## Can wait until the model is frozen
+## Can wait
 
 - [ ] **Blue Jays 2025 Savant games:** go-ahead under MLB's terms (see [docs/terms-log.md](docs/terms-log.md)). Less needed now, because nothing from Savant is in the model.
 
 ## Don't forget
 
-- 2024 and 2025 stay held out, and no Blue Jays 2025 or 2026 results until the model is frozen.
+- Gate 1 has been run. 2024 and 2025 can no longer test a new version.
 - Savant is approved for 2017, 2023 and 2026 only, and all three are downloaded.
 - Data lives in `C:/data/pull-timing` and never goes to GitHub.
 - Heavy steps need 1.5 to 2.5 GB of free memory. Run one at a time, and close other programs first.
 
 ## Done
 
+- [x] Model frozen, Gate 1 run once, league report and chart made
 - [x] Reproduced the 2017 times-through-the-order result
 - [x] Savant 2017, 2023 and 2026 downloaded, and every pitching appearance matched to Retrosheet
 - [x] Decision points built, 2015 to 2026, with ejections flagged
