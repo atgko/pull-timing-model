@@ -61,7 +61,7 @@ Needs the decision-point dataset. Held-out seasons are never loaded. Results are
 
 ## Checking pitch counts
 
-`uv run pull-timing-reconcile 2017` compares every pitcher's pitch count and batters faced between Savant and Retrosheet. It works for 2015 to 2019, using the same file as the reproduction.
+`uv run pull-timing-reconcile 2017` compares every pitcher's pitch count and batters faced between Savant and Retrosheet. It uses the same counts as the decision points and works for any season with Savant data (2017, 2023 and 2026 so far).
 
 ## Data notice
 
