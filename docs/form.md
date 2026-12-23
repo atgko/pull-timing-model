@@ -20,6 +20,9 @@ The last two rows show that stale ratings and shared conditions, such as weather
 - **It may still be a little low,** because hittable starters face fewer late batters.
 - **It does not show that managers can see form.** Results alone say little: a starter's surprise over 20 batters should be cut to about 8% of its size.
 
+## Do managers act on it?
+**Can't tell.** Starters also come out for reasons unrelated to form, such as no DH or a tired bullpen. If managers read form, those left in under stricter conditions should pitch better than expected. The estimate was -8 ± 20, and strong form-reading would only give about +9.
+
 Rerun: `uv run pull-timing-form`
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".

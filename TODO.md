@@ -13,22 +13,23 @@ What's next on the model, in order. Last updated 2026-12-23.
 - **Bullpen cost:** 0.02 runs, shown from 0 to 0.05.
 - **Actual runs:** shown beside the score, not in it.
 - **Projecting past the exit:** up to 6 batters, no extra fatigue. Also show 3 and 9.
-- **Left out:** injuries, ejections and bullpen days. Four Blue Jays close calls stay in, shown both ways.
+- **Left out:** injuries, ejections and bullpen days. Four Blue Jays close calls stay in, shown both ways. Lauer on April 5, 2026 is out.
+- **Day so far:** goes into the model.
+- **Runs:** tested as the headline measure.
 
 ## Needs your review
 
 Work is on the branch `feat/outcome-model`, not pushed or merged. No pull timing has been calculated from real starts.
 
-- [ ] **1. Headline measure.** One team-season carries about ±1.9 batters, so few teams would stand out. **Proposed:** test runs gained or lost by pull timing as the headline, with batters early or late beside it. This changes the PRD. See [docs/planted-effects.md](docs/planted-effects.md).
-- [ ] **2. Add the day so far to the model?** It passed the rule set beforehand and clears every 2023 baseline, but the PRD leaves it out. **Proposed:** yes. See [docs/outcome-model-2023.md](docs/outcome-model-2023.md).
-- [ ] **3. Lauer, April 5, 2026:** two innings while ill. Leave him out? See [docs/jays-exits.md](docs/jays-exits.md).
-- [ ] **4. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
-- [ ] **5. What counts as a result worth writing about,** including a null result
+- [ ] **1. Change what the project reports.** Batters early or late against the model barely finds planted habits. **Proposed:** lead with exits against the average manager, then runs lost to timing. This changes the PRD. See [docs/planted-effects.md](docs/planted-effects.md).
+- [ ] **2. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
+- [ ] **3. What counts as a result worth writing about,** including a null result
 
 ## Pick up here
 
-- [ ] **Test runs as the headline measure** in the planted-effect test, if you agree to 1
-- [ ] **Switch on the day so far,** if you agree to 2, then rescore
+- [ ] **Build the new measures** and rerun the planted-effect test, if you agree to 1
+- [ ] **Switch on the day so far,** then rescore
+- [ ] **Late no-hit bids as their own section:** about 20 to 45 starts a full season reach the 7th. Blue Jays 2026: Cease (July 8, August 22) and Soriano (September 14).
 - [ ] **Sensitivity checks:** one-batter window, cost range, reliever actually used, regression strength
 - [ ] **Pulled versus not-pulled comparison** (full version only). Held back until the model is frozen, because it would hint at league results.
 - [ ] **Finish the model card** ([draft](docs/model-card.md))

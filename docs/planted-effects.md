@@ -1,13 +1,29 @@
 # Planted-effect test: can the pipeline find habits we planted?
 
-**Date:** 2026-12-23. **Result: partly passed.** Team comparisons hold up if managers read hidden form a little. They blur if every team reads it strongly. Settings: bullpen cost 0.02 runs, up to 6 batters past the exit.
+**Date:** 2026-12-23. **Result: not passed for batters early or late.** That measure barely picks up the habits that were planted. Runs and a comparison with the average manager do better. Settings: bullpen cost 0.02 runs, up to 6 batters past the exit.
+
+## Correction: which measure finds the habits?
+
+The table further down compares the pipeline's figure with the figure a perfect model would give. That is not the same as finding the habit. A direct check, on one new draw of three leagues, gave this for single team-seasons:
+
+| Measure, against the league | Match with a perfect model | Match with the planted habit |
+| --- | --- | --- |
+| Batters early or late against the model | 0.74 to 0.89 | **0.06 to 0.10** |
+| Runs lost to timing | 0.69 to 0.94 | 0.27 to 0.37 |
+| **Exit against the average manager's** | not applicable | **0.51 to 0.58** |
+
+- **Batters early or late mostly reflects the roster,** not the manager. The most likely reason is that in many starts the model wants him out at once or never, so pulling a batter sooner or later doesn't change the count.
+- **Exit against the average manager** asks when he left compared with similar starters in similar spots. It does not use the outcome model, so hidden form did not hurt it. Over eight seasons the match rises to 0.73 to 0.79. It says who is early or late, not who is right.
+- **The stakes are small.** Timing cost about 0.04 runs a start in these leagues, or 6 to 7 runs a season. That rests on the model's flat view of fatigue.
+
+Script: `exploratory/compare_measures.py` in the data folder.
 
 ## How it works
 It uses 30,000 real starts, lineups and bullpens from 2015 to 2022, with simulated results. Ten teams pull 1.5 batters early, ten 1.5 late and ten on time. Starters have good and bad days of the size measured in [form.md](form.md), which the pipeline is never told about. It is then judged on what would be published: each team-season against the league average.
 
 "Reads form" means pulling 1.5 batters (some) or 3 batters (strongly) sooner for each standard deviation of bad form, seen perfectly. That is an assumption. The data cannot tell us how much real managers see.
 
-| Who reads form | Runs | Match with the truth (1 is perfect) | Size recovered | Typical miss, batters | Intervals that held the truth |
+| Who reads form | Simulated leagues | Match with a perfect model (1 is best) | Size recovered | Typical miss, batters | Intervals that held the truth |
 | --- | --- | --- | --- | --- | --- |
 | Nobody | 2 | 0.82, 0.81 | 82%, 86% | 0.7, 0.7 | 99%, 97% |
 | Half the teams, some | 1 | 0.81 | 89% | 0.7 | 97% |

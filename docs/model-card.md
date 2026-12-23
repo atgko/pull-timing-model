@@ -38,7 +38,7 @@ Details: [outcome-model-2023.md](outcome-model-2023.md).
 ## Known weak points
 - **Starters left in are usually pitching well.** That hides how much the average starter would fade, and flatters staying in.
 - **The model sees almost no harm in a high pitch count,** most likely for the same reason. Projections past the exit inherit this.
-- **The planted-effect test passed only in part.** Teams compared with the league come out about right unless every team reads a starter's hidden form strongly. The model calls the league as a whole too early, so no claim is made about managers as a group. See [planted-effects.md](planted-effects.md).
+- **Batters early or late did not pass the planted-effect test.** It mostly reflects a team's roster, not its manager's habits. The model calls the league as a whole too early, so no claim is made about managers as a group. See [planted-effects.md](planted-effects.md).
 - **One team-season is uncertain by about ±1.9 batters.** Differences smaller than that are close calls.
 - **The third batter in a window is less certain to come up.** This is handled with an average chance by number of outs.
 

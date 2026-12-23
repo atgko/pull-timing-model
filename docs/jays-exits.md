@@ -1,6 +1,6 @@
 # Blue Jays starts that may have ended for a reason other than a decision
 
-**Date:** 2026-12-23. **Status: approved by Athavan on 2026-12-23,** except Lauer on April 5, 2026, which was added afterwards and still needs a check. The list is in `src/pull_timing/jays_exits.py`.
+**Date:** 2026-12-23. **Status: approved by Athavan on 2026-12-23,** The list is in `src/pull_timing/jays_exits.py`.
 
 **Used only for the Blue Jays' own story.** No other team was checked by hand, so comparisons between teams use the automatic flags for everyone. Otherwise the Blue Jays would be the only team with their injuries taken out.
 
@@ -15,7 +15,7 @@ The automatic flag (a short start followed by 20 or more days away) is not enoug
 | 2025-03-29 | Max Scherzer | 11 | Lat soreness, tied to his thumb | [ESPN](https://global.espn.com/mlb/story/_/id/44458503/in-debut-blue-jays-max-scherzer-exits-3-innings) |
 | 2025-04-27 | Kevin Gausman | 16 | Ejected in the 3rd inning | Retrosheet ejections file |
 | 2026-03-30 | Cody Ponce | 10 | Knee, carted off | [MLB.com](https://www.mlb.com/news/cody-ponce-injured-in-blue-jays-debut) |
-| 2026-04-05 | Eric Lauer | 9 or more | Two innings while ill. **Needs a check** | [FantasyPros](https://www.fantasypros.com/mlb/news/578750/eric-lauer-illness-departs-early-sunday.php) |
+| 2026-04-05 | Eric Lauer | 9 or more | Two innings while ill | [FantasyPros](https://www.fantasypros.com/mlb/news/578750/eric-lauer-illness-departs-early-sunday.php) |
 | 2026-04-06 | Max Scherzer | 9 | Forearm tendinitis | [MLB.com](https://www.mlb.com/news/max-scherzer-exits-early-against-dodgers) |
 | 2026-05-24 | Dylan Cease | 19 | Hamstring strain | [MLB.com](https://www.mlb.com/news/dylan-cease-to-injured-list-with-left-hamstring-injury) |
 | 2026-08-10 | Jameson Taillon | 16 | Forearm discomfort | [MLB.com](https://www.mlb.com/news/jameson-taillon-exits-blue-jays-game-with-injury) |
