@@ -106,9 +106,7 @@ def test_command_scores_2023_and_runs_the_trial(monkeypatch, capsys):
 def test_loading_never_asks_for_held_out_seasons(monkeypatch, tmp_path):
     asked = []
     monkeypatch.setattr(outcome.baselines, "load_inputs", lambda _: (None, None, None))
-    monkeypatch.setattr(
-        outcome, "load_results", lambda _, years: asked.extend(years)
-    )
+    monkeypatch.setattr(outcome, "load_results", lambda _, years: asked.extend(years))
 
     class Stop(Exception):
         pass

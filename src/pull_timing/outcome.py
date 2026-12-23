@@ -160,8 +160,14 @@ def trial(rows: pl.DataFrame, years: Sequence[int]) -> pl.DataFrame:
     for name, found in gains.items():
         gain = np.concatenate(found)
         mean, error = baselines.paired_difference(-gain, np.zeros(len(gain)), clusters)
-        table.append({"block": name, "gain": mean * 1000, "gain_se": error * 1000,
-                      **{str(y): g.mean() * 1000 for y, g in zip(years, found, strict=True)}})
+        table.append(
+            {
+                "block": name,
+                "gain": mean * 1000,
+                "gain_se": error * 1000,
+                **{str(y): g.mean() * 1000 for y, g in zip(years, found, strict=True)},
+            }
+        )
     return pl.DataFrame(table)  # fmt: skip
 
 

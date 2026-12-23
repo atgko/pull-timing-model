@@ -39,7 +39,7 @@ STARTER_SHRINKAGE, STARTER_DECAY = 300.0, 0.55
 BATTER_SHRINKAGE, BATTER_DECAY = 300.0, 0.7
 
 EXCLUDE = ["flag_opener", "flag_long_absence", "flag_mid_batter_exit", "flag_suspended_exit",
-           "flag_extra_innings"]  # fmt: skip
+           "flag_ejected",           "flag_extra_innings"]  # fmt: skip
 KNOWN = ["starter_gap", "batter_gap", "pitcher_batting", "park", "home_batting"]
 DECISION_COLUMNS = [
     "season", "date", "gametype", *SIDE, "pa_number", "site", "vis_home", "lp", "inning", "starter",
@@ -141,7 +141,17 @@ def stack_window(frame: pl.DataFrame, manager: Array, per_hitter: Sequence[str] 
     the batters he did face still count, because dropping them would hide his worst windows.
     per_hitter names columns stored as next_1_name and so on. others names columns to carry along.
     """
-    stayed = frame.filter(~pl.col("pulled")).sort(*SIDE, "pa_number")
+    ahead = look_ahead(frame.filter(~pl.col("pulled")), manager, per_hitter)
+    return ahead.drop_nulls("actual").select(
+        "season", *SIDE, "pa_number", "starter", "step", "slot", "level", "actual", "starter_gap",
+        "batter_gap", "pitcher_batting", "past_limit", "third_time", "manager_score", "kind",
+        "pitches_then", "home_batting", "park", *per_hitter, *others,
+    )  # fmt: skip
+
+
+def look_ahead(frame: pl.DataFrame, manager: Array, per_hitter: Sequence[str]) -> pl.DataFrame:
+    """Each decision point repeated for the next three hitters, as expected at the decision."""
+    stayed = frame.sort(*SIDE, "pa_number")
     pace = pl.col("pitches") / pl.col("batters_faced")
     steps = []
     for step in range(WINDOW):
@@ -164,11 +174,7 @@ def stack_window(frame: pl.DataFrame, manager: Array, per_hitter: Sequence[str] 
                 pl.lit(step).alias("step"),
             )
         )  # fmt: skip
-    return pl.concat(steps).drop_nulls("actual").select(
-        "season", *SIDE, "pa_number", "starter", "step", "slot", "level", "actual", "starter_gap",
-        "batter_gap", "pitcher_batting", "past_limit", "third_time", "manager_score", "kind",
-        "pitches_then", "home_batting", "park", *per_hitter, *others,
-    )  # fmt: skip
+    return pl.concat(steps)
 
 
 def design_matrix(rows: pl.DataFrame, extra: Sequence[str]) -> Array:

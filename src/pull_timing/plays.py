@@ -10,7 +10,7 @@ from pathlib import Path
 
 import polars as pl
 
-from pull_timing.retrosheet import season_file
+from pull_timing.retrosheet import ejections_file, season_file
 
 SIDE = ["gid", "pitteam"]
 LINEUP = [f"l{slot}" for slot in range(1, 10)]
@@ -34,6 +34,20 @@ def read_table(root: Path, year: int, name: str) -> pl.DataFrame:
     with zipfile.ZipFile(archive) as file:
         content = io.BytesIO(file.read(f"{year}{name}.csv"))
     return pl.read_csv(content, infer_schema=False, columns=columns)
+
+
+def read_ejections(root: Path) -> pl.DataFrame:
+    """Every ejection: game, person and inning. The inning is -1 when it is not known."""
+    archive = ejections_file(root)
+    if archive is None:
+        raise FileNotFoundError("no Retrosheet ejections file")
+    with zipfile.ZipFile(archive) as file:
+        content = io.BytesIO(file.read("ejections.csv"))
+    return pl.read_csv(content, infer_schema=False, encoding="utf8-lossy").select(
+        pl.col("GAMEID").alias("gid"),
+        pl.col("EJECTEE").alias("person"),
+        pl.col("INNING").cast(pl.Int64, strict=False).fill_null(-1).alias("ejected_in"),
+    )
 
 
 def clean_plays(raw: pl.DataFrame) -> pl.DataFrame:

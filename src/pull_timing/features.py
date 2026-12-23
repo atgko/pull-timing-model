@@ -22,9 +22,15 @@ COMPONENTS = {
 }
 # Average performance mixed in (plate appearances) and weight kept per season passed, for each
 # component. Chosen on 2016 to 2022 by predicting each player's next game. See tune_components().
-STARTER_SETTINGS = {"k": (60.0, 0.55), "bb": (150.0, 0.55), "hr": (600.0, 0.7), "hit": (300.0, 0.55)}
+STARTER_SETTINGS = {
+    "k": (60.0, 0.55),
+    "bb": (150.0, 0.55),
+    "hr": (600.0, 0.7),
+    "hit": (300.0, 0.55),
+}
 BATTER_SETTINGS = {"k": (30.0, 0.55), "bb": (100.0, 0.55), "hr": (150.0, 0.7), "hit": (150.0, 0.7)}
 # Individual platoon splits are mostly noise, so they are pulled in much harder. See tune_splits().
+RELIEVER_SETTINGS = {"k": (60.0, 0.4), "bb": (100.0, 0.7), "hr": (600.0, 0.85), "hit": (300.0, 0.7)}
 SPLIT_SHRINKAGE = {"starter": 2_500.0, "batter": 5_000.0}
 SPLIT_DECAY = 0.85
 PARK_SEASONS = 3
@@ -48,7 +54,7 @@ def per_game(results: pl.DataFrame, player: str, role: pl.Expr) -> pl.DataFrame:
     ).agg(*counts, pl.len().cast(pl.Float64).alias("n"))
 
 
-def starter_games(results: pl.DataFrame) -> pl.DataFrame:
+def pitcher_games(results: pl.DataFrame) -> pl.DataFrame:
     """Pitchers against real hitters only, so facing pitchers at bat does not flatter anyone."""
     return per_game(results.filter(~pl.col("pitcher_batting")), "pitcher", pl.col("relief"))
 
@@ -75,17 +81,17 @@ def rate_components(targets: pl.DataFrame, games: pl.DataFrame,
     return rated
 
 
-def tune_components(games: pl.DataFrame, shrinkages: Sequence[float], decays: Sequence[float]
-                    ) -> dict[str, pl.DataFrame]:  # fmt: skip
+def tune_components(games: pl.DataFrame, shrinkages: Sequence[float], decays: Sequence[float],
+                    role: bool = False) -> dict[str, pl.DataFrame]:  # fmt: skip
     """For each component, the settings that best predict a player's next game."""
     return {
-        name: talent.tune(component(games, name), False, shrinkages, decays) for name in COMPONENTS
+        name: talent.tune(component(games, name), role, shrinkages, decays) for name in COMPONENTS
     }
 
 
-def kind_levels(results: pl.DataFrame) -> pl.DataFrame:
-    """Log-odds of each result against an out, league-wide against starters, before each date."""
-    faced = results.filter(~pl.col("pitcher_batting"), ~pl.col("relief"))
+def kind_levels(results: pl.DataFrame, relief: bool = False) -> pl.DataFrame:
+    """Log-odds of each result against an out, before each date, for starters or relievers."""
+    faced = results.filter(~pl.col("pitcher_batting"), pl.col("relief") == relief)
     daily = faced.group_by("season", "date").agg(
         *[(pl.col("kind") == kind).sum().cast(pl.Float64).alias(kind) for kind in KINDS],
         pl.len().cast(pl.Float64).alias("n"),
@@ -198,6 +204,25 @@ def park_factors(results: pl.DataFrame, seasons: Sequence[int]) -> pl.DataFrame:
     )
 
 
+def rate_hitters(targets: pl.DataFrame, results: pl.DataFrame) -> pl.DataFrame:
+    """Rate each hitter in rows of season, date and player, by component and platoon split."""
+    roles = results.group_by("season", pl.col("batter").alias("player")).agg(
+        pl.col("pitcher_batting").first().alias("role")
+    )
+    threw = results.select("season", pl.col("pitcher").alias("player")).unique()
+    hitters = (
+        targets.join(roles, on=["season", "player"], how="left")
+        .join(threw.with_columns(pl.lit(True).alias("threw")), on=["season", "player"], how="left")
+        # Someone who never batted that season is a pitcher if he pitched.
+        .with_columns(pl.coalesce("role", "threw", pl.lit(False)).alias("role"))
+        .drop("threw")
+    )  # fmt: skip
+    hitters = rate_components(hitters, batter_games(results), BATTER_SETTINGS, "batter")
+    evidence = split_evidence(results, "batter")
+    hitters = rate_splits(hitters, evidence, SPLIT_SHRINKAGE["batter"]).drop("season")
+    return hitters.rename({"role": "batter_is_pitcher", "split": "batter_split"})
+
+
 def add_features(decisions: pl.DataFrame, results: pl.DataFrame, bullpen: pl.DataFrame
                  ) -> pl.DataFrame:  # fmt: skip
     """Join ratings, splits, league level and bullpen state to every decision point.
@@ -206,37 +231,23 @@ def add_features(decisions: pl.DataFrame, results: pl.DataFrame, bullpen: pl.Dat
     """
     starters = decisions.select("season", "date", pl.col("starter").alias("player")).unique()
     starters = starters.with_columns(pl.lit(False).alias("role"))
-    rated = rate_components(starters, starter_games(results), STARTER_SETTINGS, "starter")
+    rated = rate_components(starters, pitcher_games(results), STARTER_SETTINGS, "starter")
     rated = rate_splits(rated, split_evidence(results, "pitcher"), SPLIT_SHRINKAGE["starter"])
     frame = decisions.join(
         rated.drop("season", "role").rename({"player": "starter", "split": "starter_split"}),
         on=["date", "starter"], how="left",
     )  # fmt: skip
 
-    batting = batter_games(results)
-    roles = results.group_by("season", pl.col("batter").alias("player")).agg(
-        pl.col("pitcher_batting").first().alias("role")
-    )
-    threw = results.select("season", pl.col("pitcher").alias("player")).unique()
-    hitters = (
+    hitters = rate_hitters(
         pl.concat(decisions.select("season", "date", pl.col(name).alias("player"))
-                  for name in NAMES)
-        .unique()
-        .join(roles, on=["season", "player"], how="left")
-        .join(threw.with_columns(pl.lit(True).alias("threw")), on=["season", "player"], how="left")
-        # Someone who never batted that season is a pitcher if he pitched.
-        .with_columns(pl.coalesce("role", "threw", pl.lit(False)).alias("role"))
-        .drop("threw")
+                  for name in NAMES).unique(),
+        results,
     )  # fmt: skip
-    hitters = rate_components(hitters, batting, BATTER_SETTINGS, "batter")
-    hitters = rate_splits(hitters, split_evidence(results, "batter"), SPLIT_SHRINKAGE["batter"]).drop("season")
-    hitters = hitters.rename({"role": "batter_is_pitcher", "split": "batter_split"})
     for name in NAMES:
         renamed = {c: f"{name}_{c}" for c in hitters.columns if c not in ("date", "player")}
         frame = frame.join(
             hitters.rename(renamed | {"player": name}), on=["date", name], how="left"
         )
-    return (
-        frame.join(kind_levels(results), on="date", how="left")
-        .join(bullpen.drop("date", "season"), on=SIDE, how="left")
+    return frame.join(kind_levels(results), on="date", how="left").join(
+        bullpen.drop("date", "season"), on=SIDE, how="left"
     )

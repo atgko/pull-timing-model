@@ -161,11 +161,32 @@ def test_command_builds_a_season(tmp_path, monkeypatch, capsys):
     with zipfile.ZipFile(folder / "2017csvs__pulled-2026-12-22.zip", "w") as archive:
         for name, table in tables.items():
             archive.writestr(f"2017{name}.csv", table.write_csv())
+    with zipfile.ZipFile(folder / "ejections__pulled-2026-12-22.zip", "w") as archive:
+        archive.writestr("ejections.csv", "GAMEID,EJECTEE,INNING\nAAA201704030,ace,7\n")
     monkeypatch.setattr(decisions, "data_dir", lambda: tmp_path)
     assert decisions.main(["--first", "2017", "--last", "2017"]) == 0
     assert "11 decision points, 1 starts, 1 pulls" in capsys.readouterr().out
     built = pl.read_parquet(tmp_path / "processed" / "decisions" / "2017.parquet")
     assert built["scheduled_innings"].unique().to_list() == [9]
+    assert built["flag_ejected"].all()
+
+
+@pytest.mark.parametrize(
+    ("inning", "pulled", "expected"),
+    [(6, True, True), (5, True, True), (3, True, False), (8, True, False), (-1, True, True),
+     (6, False, False)],
+)  # fmt: skip
+def test_ejection_counts_only_if_it_ended_the_start(inning, pulled, expected):
+    frame = pl.DataFrame({"gid": "g", "pitteam": "B", "starter": "ace", "inning": [5, 6],
+                          "pulled": [False, pulled]})  # fmt: skip
+    thrown_out = pl.DataFrame({"gid": ["g"], "person": ["ace"], "ejected_in": [inning]})
+    flagged = decisions.flag_ejections(frame, thrown_out)
+    assert flagged["flag_ejected"].to_list() == [expected] * 2
+
+
+def test_missing_ejections_file_is_reported(tmp_path):
+    with pytest.raises(FileNotFoundError, match="ejections"):
+        plays.read_ejections(tmp_path)
 
 
 def test_repeated_rows_are_counted_once():

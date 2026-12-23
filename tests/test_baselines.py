@@ -149,7 +149,9 @@ def fake_inputs(monkeypatch, tmp_path):
                      gametype="regular", **dict.fromkeys(baselines.EXCLUDE, False))
             for i in range(200)
         ]  # fmt: skip
-        frame = pl.DataFrame(rows).drop("level", "starter_gap", "park", "^next_._gap$", "^next_._pitcher$")
+        frame = pl.DataFrame(rows).drop(
+            "level", "starter_gap", "park", "^next_._gap$", "^next_._pitcher$"
+        )
         frame.write_parquet(folder / f"{year}.parquet")
     asked = []
 
@@ -167,8 +169,13 @@ def fake_inputs(monkeypatch, tmp_path):
     monkeypatch.setattr(baselines.relievers, "load_outings", outings)
     monkeypatch.setattr(baselines, "load_batting", batting)
     monkeypatch.setattr(baselines, "load_results", lambda _, years: asked.extend(years))
-    monkeypatch.setattr(baselines, "park_factors", lambda _, years: pl.DataFrame(
-        {"season": years, "site": "X", "park": 0.01}, schema_overrides={"season": pl.Int64}))
+    monkeypatch.setattr(
+        baselines,
+        "park_factors",
+        lambda _, years: pl.DataFrame(
+            {"season": years, "site": "X", "park": 0.01}, schema_overrides={"season": pl.Int64}
+        ),
+    )
     return asked
 
 

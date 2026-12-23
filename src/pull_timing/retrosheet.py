@@ -18,6 +18,7 @@ import httpx
 from pull_timing.config import data_dir
 
 URL = "https://www.retrosheet.org/downloads/{year}/{year}csvs.zip"
+EJECTIONS_URL = "https://www.retrosheet.org/ejections.zip"
 FIRST_YEAR = 2014  # one season before the study, to rate players at the start of 2015
 LAST_YEAR = 2026
 PAUSE_SECONDS = 5.0
@@ -34,32 +35,45 @@ def season_file(root: Path, year: int) -> Path | None:
     return max(folder.glob(f"{year}csvs__pulled-*.zip"), default=None)
 
 
-def check_archive(path: Path, year: int) -> None:
+def ejections_file(root: Path) -> Path | None:
+    """The existing list of every ejection, whichever date it was pulled on."""
+    return max((root / "raw" / "retrosheet").glob("ejections__pulled-*.zip"), default=None)
+
+
+def check_archive(path: Path, label: str, needed: str) -> None:
     try:
         with zipfile.ZipFile(path) as archive:
             damaged = archive.testzip()
             names = archive.namelist()
     except zipfile.BadZipFile as error:
-        raise RetrosheetError(f"{year}: not a complete zip file") from error
-    if damaged or f"{year}plays.csv" not in names:
-        raise RetrosheetError(f"{year}: damaged or missing plays, contains {names}")
+        raise RetrosheetError(f"{label}: not a complete zip file") from error
+    if damaged or needed not in names:
+        raise RetrosheetError(f"{label}: damaged or missing {needed}, contains {names}")
 
 
 def pull_season(client: httpx.Client, root: Path, year: int) -> Path:
-    """Download one season. A partial or damaged file never counts as finished."""
+    return pull(client, root, URL.format(year=year), f"{year}csvs", f"{year}plays.csv")
+
+
+def pull_ejections(client: httpx.Client, root: Path) -> Path:
+    return pull(client, root, EJECTIONS_URL, "ejections", "ejections.csv")
+
+
+def pull(client: httpx.Client, root: Path, url: str, label: str, needed: str) -> Path:
+    """Download one archive. A partial or damaged file never counts as finished."""
     folder = root / "raw" / "retrosheet"
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"{year}csvs__pulled-{date.today().isoformat()}.zip"
+    target = folder / f"{label}__pulled-{date.today().isoformat()}.zip"
     partial = target.with_suffix(".partial")
     try:
-        with client.stream("GET", URL.format(year=year)) as response:
+        with client.stream("GET", url) as response:
             response.raise_for_status()
             with partial.open("wb") as file:
                 for chunk in response.iter_bytes():
                     file.write(chunk)
-        check_archive(partial, year)
+        check_archive(partial, label, needed)
     except httpx.HTTPError as error:
-        raise RetrosheetError(f"{year}: download failed, {error!r}") from error
+        raise RetrosheetError(f"{label}: download failed, {error!r}") from error
     partial.replace(target)
     return target
 
@@ -78,6 +92,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if position:
                     time.sleep(PAUSE_SECONDS)
                 print(f"{year}: {pull_season(client, root, year).name}")
+            if not ejections_file(root):
+                print(f"ejections: {pull_ejections(client, root).name}")
     except RetrosheetError as error:
         print(f"Stopped: {error}", file=sys.stderr)
         return 1

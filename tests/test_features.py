@@ -37,7 +37,7 @@ def starters(name, season=2017, day=3):
 
 
 def rated(rows, name="ace", **when):
-    games = features.starter_games(pl.DataFrame(rows))
+    games = features.pitcher_games(pl.DataFrame(rows))
     return features.rate_components(
         starters(name, **when), games, features.STARTER_SETTINGS, "starter"
     ).row(0, named=True)

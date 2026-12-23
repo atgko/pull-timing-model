@@ -24,6 +24,7 @@ from pull_timing.plays import (
     clean_plays,
     pitching_lines,
     plate_appearances,
+    read_ejections,
     read_table,
 )  # fmt: skip
 
@@ -100,9 +101,7 @@ def add_upcoming(appearances: pl.DataFrame, bats: pl.DataFrame, throws: pl.DataF
         (pl.col(f"next_{step + 1}_bats") == pl.col("starter_hand")).cast(pl.Int64)
         for step in range(WINDOW)
     ]
-    return frame.with_columns(pl.sum_horizontal(same).alias("same_hand_next_3")).drop(
-        "known_lineup", *LINEUP
-    )
+    return frame.with_columns(pl.sum_horizontal(same).alias("same_hand_next_3")).drop(LINEUP)
 
 
 def pitcher_history(lines: pl.DataFrame) -> pl.DataFrame:
@@ -174,6 +173,23 @@ def select_decisions(appearances: pl.DataFrame) -> pl.DataFrame:
     ).filter(pulls_before == 0, pl.col("batters_faced") >= ORDER_SIZE)
 
 
+def flag_ejections(decisions: pl.DataFrame, ejections: pl.DataFrame) -> pl.DataFrame:
+    """Mark starts that ended because the starter was thrown out, not because he was pulled.
+
+    A starter thrown out later, from the dugout, was already pulled, so the inning must match
+    his last decision point or the one before it.
+    """
+    thrown_out = ejections.rename({"person": "starter"}).unique(["gid", "starter"])
+    last = pl.col("inning").max().over(SIDE)
+    ended_then = (pl.col("ejected_in") == -1) | (last - pl.col("ejected_in")).is_between(0, 1)
+    ended_by_pull = pl.col("pulled").any().over(SIDE)
+    return (
+        decisions.join(thrown_out, on=["gid", "starter"], how="left")
+        .with_columns((ended_then & ended_by_pull).fill_null(False).alias("flag_ejected"))
+        .drop("ejected_in")
+    )
+
+
 def build_season(root: Path, year: int) -> pl.DataFrame:
     plays = clean_plays(read_table(root, year, "plays"))
     players = read_table(root, year, "allplayers").unique("id")
@@ -187,7 +203,7 @@ def build_season(root: Path, year: int) -> pl.DataFrame:
     state = add_window(add_starter_state(plate_appearances(plays)))
     frame = add_upcoming(state, players.select("id", "bat"), players.select("id", "throw"))
     return (
-        select_decisions(frame)
+        flag_ejections(select_decisions(frame), read_ejections(root))
         .join(pitcher_history(lines), on=SIDE, how="left")
         .join(bullpen_use(lines), on=SIDE, how="left")
         .join(games, on="gid", how="left")

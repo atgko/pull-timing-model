@@ -31,7 +31,7 @@ def season_results(root: Path, year: int) -> pl.DataFrame:
         .join(pitchers_at_bat, on="batter")
         .join(sites, on="gid", how="left")
         .select(
-            *SIDE, "batteam", "pa_number", "date", "gametype", "site", "batter", "pitcher_batting",
+            *SIDE, "batteam", "pa_number", "lp", "date", "gametype", "site", "batter", "pitcher_batting",
             pl.lit(year).alias("season"),
             pl.col("out_last_pitcher").alias("pitcher"),
             (pl.col("out_last_pitcher") != pl.col("starter")).alias("relief"),
