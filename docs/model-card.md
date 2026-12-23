@@ -1,6 +1,6 @@
-# Model card (draft)
+# Model card
 
-**Date:** 2026-12-23. **Status: not validated.** Gate 1 has not been run and no real pull timing has been calculated, for any team or for the league.
+**Date:** 2026-12-23. **Status: complete except for results.** Gate 1 has not been run, and no team or league pull timing has been seen. What is fixed is in [freeze.md](freeze.md).
 
 ## What it does
 It answers two questions, always as a team against the league average.
@@ -13,7 +13,7 @@ It reports what the numbers favoured. It does not say a manager was wrong.
 ## Data
 - **Retrosheet**, regular seasons. Fitted on 2015 to 2022 and tuned on 2023. 2024 and 2025 are held out. 2014 is used only for early ratings.
 - **Baseball Savant**, 2017, 2023 and 2026, for data checks and the velocity test. Nothing from Savant is in the model.
-- **Left out:** openers, bullpen days, likely injuries, ejections, suspended games, extra innings and the postseason.
+- **Left out:** openers, bullpen days, likely injuries, ejections, suspended games, extra innings and the postseason. Late no-hit bids are listed on their own.
 
 ## What goes in
 | Part | Inputs |
@@ -46,6 +46,7 @@ Details: [outcome-model-2023.md](outcome-model-2023.md).
 - **Those ranges are slightly narrow.** They held the truth 91 to 92% of the time in new simulations, not 95%.
 - **Runs lost to timing runs high,** because noise can only add to it. Only differences between teams are usable, and most are smaller than the range.
 - **No claim is made about managers as a group.** The model called the whole league too early in every simulation. See [planted-effects.md](planted-effects.md).
+- **Starter ratings matter most.** Without them, 19% of team-season calls change. If the ratings miss something about a rotation, its manager gets the credit or the blame. No setting we tried turned an early team into a late one ([sensitivity.md](sensitivity.md)).
 - **The third batter in a window is less certain to come up.** This is handled with an average chance by number of outs.
 
 ## Notices

@@ -281,9 +281,10 @@ def add_park(frame: pl.DataFrame, results: pl.DataFrame) -> pl.DataFrame:
     )
 
 
-def load_inputs(root: Path) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
-    years = range(TRAIN_YEARS[0], TUNE_YEAR + 1)
-    history = range(HISTORY_YEAR, TUNE_YEAR + 1)
+def load_inputs(root: Path, last: int = TUNE_YEAR
+                ) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:  # fmt: skip
+    years = range(TRAIN_YEARS[0], last + 1)
+    history = range(HISTORY_YEAR, last + 1)
     folder = root / "processed" / "decisions"
     decisions = pl.concat(
         pl.read_parquet(folder / f"{year}.parquet", columns=DECISION_COLUMNS) for year in years

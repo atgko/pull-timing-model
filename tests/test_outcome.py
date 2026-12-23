@@ -108,7 +108,7 @@ def test_loading_adds_a_day_judged_only_against_training_seasons(monkeypatch, tm
     frame = pl.DataFrame({"season": [2017, 2023], "pulled": False} | dict.fromkeys(
         outcome.baselines.EXCLUDE, False))  # fmt: skip
     fitted_on = []
-    monkeypatch.setattr(outcome.baselines, "load_inputs", lambda _: (None, None, None))
+    monkeypatch.setattr(outcome.baselines, "load_inputs", lambda *_: (None, None, None))
     monkeypatch.setattr(outcome, "load_results", lambda *_: None)
     monkeypatch.setattr(outcome.pl, "read_parquet", lambda _: None)
     for name in ("add_talent", "add_park"):
@@ -127,7 +127,7 @@ def test_loading_adds_a_day_judged_only_against_training_seasons(monkeypatch, tm
 
 def test_loading_never_asks_for_held_out_seasons(monkeypatch, tmp_path):
     asked = []
-    monkeypatch.setattr(outcome.baselines, "load_inputs", lambda _: (None, None, None))
+    monkeypatch.setattr(outcome.baselines, "load_inputs", lambda *_: (None, None, None))
     monkeypatch.setattr(outcome, "load_results", lambda _, years: asked.extend(years))
 
     class Stop(Exception):

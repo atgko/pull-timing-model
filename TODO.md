@@ -21,22 +21,20 @@ What's next on the model, in order. Last updated 2026-12-23.
 
 Work is on the branch `feat/outcome-model`, not pushed or merged. No team or league pull timing has been calculated from real starts.
 
-- [ ] **1. How much weight should runs lost get?** In the simulations teams differ by about 3 runs a season, and one team's range is about ±8 to 12. **Suggested:** a supporting line, not a ranking. See [docs/planted-effects.md](docs/planted-effects.md).
+- [ ] **1. Agree the freeze:** [docs/freeze.md](docs/freeze.md) fixes the model, what counts as a result, and runs lost as a supporting line. Then Gate 1 runs once.
 - [ ] **2. Baselines:** happy with talent plus a single step at 100 pitches or the third time through? All of them now include lineup slot, park and home or road.
-- [ ] **3. What counts as a result worth writing about,** including a null result
 
 ## Pick up here
 
-- [ ] **Late no-hit bids as their own section:** about 20 to 45 starts a full season reach the 7th. Blue Jays 2026: Cease (July 8, August 22) and Soriano (September 14).
-- [ ] **Sensitivity checks:** one-batter window, cost range, reliever actually used, regression strength
+- [ ] **Late no-hit bids as their own section** (the report already lists them separately): about 20 to 45 starts a full season reach the 7th. Blue Jays 2026: Cease (July 8, August 22) and Soriano (September 14).
+- [ ] **Two sensitivity checks left,** after Gate 1: reliever actually used, regression strength
 - [ ] **Pulled versus not-pulled comparison** (full version only). Held back until the model is frozen, because it would hint at league results.
-- [ ] **Finish the model card** ([draft](docs/model-card.md))
 
 ## Then
 
 - [ ] **Freeze the model, then run Gate 1 once** on 2024 and 2025
 - [ ] **Only then:** Blue Jays 2026 deep dive, 2025 spotlight and league chart
-- [ ] **Export results** as one JSON file for the website
+- [ ] **LinkedIn post:** one chart of all 30 teams, Blue Jays highlighted, and the main finding
 
 ## Can wait until the model is frozen
 
@@ -63,5 +61,7 @@ Work is on the branch `feat/outcome-model`, not pushed or merged. No team or lea
 - [x] Day-to-day form measured ([docs/form.md](docs/form.md))
 - [x] Intervals rebuilt, and the planted-effect test redone on team comparisons
 - [x] Blue Jays exits recorded in code
+- [x] Gate 1 and league report built and rehearsed. The report writes one JSON file for the website
+- [x] Sensitivity checks on settings ([docs/sensitivity.md](docs/sensitivity.md)) and model card
 - [x] Day so far switched on and 2023 rescored
 - [x] Exits against the average manager and runs lost to timing built, and tested on simulated leagues

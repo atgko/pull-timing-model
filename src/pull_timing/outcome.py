@@ -130,12 +130,15 @@ def log_loss(rows: pl.DataFrame, chances: Array) -> Array:
     return -np.log(chances[np.arange(rows.height), outcomes(rows)])
 
 
-def load_rows(root: Path) -> pl.DataFrame:
-    """Window rows for 2015 to 2023, with every baseline and model input."""
+def load_rows(root: Path, last: int = TUNE_YEAR) -> pl.DataFrame:
+    """Window rows from 2015 on, with every baseline and model input.
+
+    Stops at 2023. Only gate.py may ask for later seasons, and only once.
+    """
     from pull_timing import form  # form uses this module, so it cannot be imported at the top
 
-    decisions, pitching, batting = baselines.load_inputs(root)
-    results = load_results(root, range(baselines.HISTORY_YEAR, TUNE_YEAR + 1))
+    decisions, pitching, batting = baselines.load_inputs(root, last)
+    results = load_results(root, range(baselines.HISTORY_YEAR, last + 1))
     pen = pl.read_parquet(root / "processed" / "bullpen" / "games.parquet")
     frame = baselines.add_park(baselines.add_talent(decisions, pitching, batting), results)
     frame = features.add_features(frame, results, pen)

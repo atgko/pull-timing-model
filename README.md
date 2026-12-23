@@ -73,6 +73,17 @@ Needs the decision points and reliever ratings. Held-out seasons are never loade
 
 `uv run pull-timing-planted --cost 0.02 --cap 6` simulates leagues where teams have known pull-timing habits and checks that the pipeline finds them. Both settings are required on purpose. Comparing exits with the average manager finds them. Runs lost to timing is only a rough guide. See [docs/planted-effects.md](docs/planted-effects.md).
 
+## Gate 1 and the league report
+
+```powershell
+uv run pull-timing-gate              # rehearse on 2023
+uv run pull-timing-gate --run-once   # score 2024 and 2025, once only
+uv run pull-timing-report --rehearse # test the report on made-up exits
+uv run pull-timing-report            # every team, refused until Gate 1 has run
+```
+
+The rules are in [docs/freeze.md](docs/freeze.md). Results are saved in `results` inside the data folder.
+
 ## Checking pitch counts
 
 `uv run pull-timing-reconcile 2017` compares every pitcher's pitch count and batters faced between Savant and Retrosheet. It uses the same counts as the decision points and works for any season with Savant data (2017, 2023 and 2026 so far).
