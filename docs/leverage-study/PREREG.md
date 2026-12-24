@@ -88,6 +88,17 @@ Description only. Win chance at each pitching change through 11 innings, from th
 The cap is 12 hours of Athavan's time. The champions comparison goes first, then the relievers-used control.
 
 ## Deviations
-None yet. Any later split is logged here and marked exploratory.
+Any later split is logged here and marked exploratory.
+
+**Details settled on 2026-12-24, after approval and before any real result:**
+1. **Relievers used, for lead conversion.** No relievers have been used yet when the starter leaves, so this control counts all relievers used in the game. For leads lost per batter it is relievers used so far, as written.
+2. **The repeatability test** is whether team-season gaps are further apart than chance alone gives. The two correlations are shown beside it and are not tested.
+3. **P-values for the Holm correction.** Gaps use the bootstrap error. October counts use simulated games at the expected chances. The four-of-eight chance is doubled, because it looks in one direction only.
+
+These three were written before the run but committed together with the results code.
+
+**Logged after seeing results:**
+4. **Which October version is the main one.** The rules said to show every version but did not name the main one. The code used relievers only, with the relievers-used control, following the main-result rule and Athavan's Phase 0 answer. It matters: Jays leads lost has a p-value of 0.045 there and 0.198 with starters included. Neither survives the correction.
+5. **Extra count, exploratory:** how many postseason teams had four or more losses from ahead.
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
