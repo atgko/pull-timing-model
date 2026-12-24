@@ -20,6 +20,7 @@ pull-timing-form = "pull_timing.form:main"
 pull-timing-hooks = "pull_timing.hooks:main"
 pull-timing-gate = "pull_timing.gate:main"
 pull-timing-report = "pull_timing.report:main"
+pull-timing-feasibility = "pull_timing.feasibility:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-cov>=5", "ruff>=0.6"]

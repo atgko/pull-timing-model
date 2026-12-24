@@ -84,6 +84,10 @@ uv run pull-timing-report            # every team, refused until Gate 1 has run
 
 The rules are in [docs/freeze.md](docs/freeze.md). Results are saved in `results` inside the data folder.
 
+## Leverage study
+
+`uv run pull-timing-feasibility` checks how small a big-moment bullpen gap the data could reveal. It shows no real result. This is a separate exploratory study: the rules are in [PREREG.md](docs/leverage-study/PREREG.md) and the answer is in [FEASIBILITY.md](docs/leverage-study/FEASIBILITY.md).
+
 ## Checking pitch counts
 
 `uv run pull-timing-reconcile 2017` compares every pitcher's pitch count and batters faced between Savant and Retrosheet. It uses the same counts as the decision points and works for any season with Savant data (2017, 2023 and 2026 so far).
