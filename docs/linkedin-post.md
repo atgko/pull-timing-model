@@ -1,32 +1,30 @@
 # LinkedIn post (draft for Athavan)
 
-Attach `docs/images/league-chart.png`, which carries the full Retrosheet notice.
+Attach `docs/images/league-chart.png`, which carries the full Retrosheet notice. Put the article link in once the page is live.
 
 ---
 
-July 8. Dylan Cease has thrown 8 no-hit innings for my Blue Jays. We're up 10-0, and he's at 115 pitches.
+Your starting pitcher has thrown 115 pitches. Do you pull him?
 
-Do you send him back out for the 9th?
+The Blue Jays didn't. Dylan Cease was three outs away from history.
 
-The Jays did. He gave up a single and came out at 118 pitches, no-hitter gone.
+But these decisions aren't always so cut and dry. Go online during any baseball game and you'll find people complaining that the manager pulled his starter too early, or left him in too long.
 
-I'm a Jays fan, and we complain about this all the time. He left him in too long. He took him out too early. Sometimes in the same week.
+As a Jays fan, I wanted to know if the complaints hold up. So I compared about 47,000 MLB starts from 2015 to 2025 with what the average manager would have done in the same spot.
 
-So I built a model to check: do the Jays really handle their starters differently from everyone else?
+⚾ The Jays are almost exactly average.
+⚾ Nine of 30 teams do stand out. The Rays and Dodgers pull starters soonest, the White Sox leave them in longest.
+⚾ When a starter left with a lead, the bullpen let it slip 25% of the time. For the Jays, it was 23%.
 
-I compared about 47,000 MLB starts from 2015 to 2025 with what the average manager would have done in the same spot.
+That last one is why we complain. We remember the leads that got away after a pitching change. But in similar spots where the starter stayed in, the lead got away just as often.
 
-The answer: no. The Jays are almost exactly average.
-
-Nine of the 30 teams do stand out. The Rays and Dodgers pull their starters soonest, by about one batter a start. The White Sox leave theirs in the longest.
-
-And that Cease start? He stayed in about 5 batters longer than the average manager would have left him. With a no-hitter on the line, I get it.
-
-One thing the model can't tell you is who's right. I tried to measure that too, but in testing it mostly picked up which teams had better rosters. So I left it out.
+That doesn't prove every call was right. Managers tend to leave in the pitchers they trust. But a blown lead on its own doesn't mean the pull was a bad call.
 
 I built this with Claude Code. I set the questions and the rules, and it wrote the code.
 
-Jays fans: would you have sent Cease out for the 9th?
+Full story, including what didn't work: [link]
+
+So, 115 pitches, three outs to go. Would you have sent him back out?
 
 Data: Retrosheet (full notice on the chart)
 

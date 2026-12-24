@@ -45,6 +45,23 @@ Single starts are stories, not evidence.
 ## Runs lost to timing: no ranking
 The model missed its calibration mark, and this number runs high by design. League-wide levels are not published. Only the Rockies, Brewers, Rays, Twins and Tigers fell outside their range over 2015 to 2025, and we make no claim from it.
 
+## What happened to the leads
+The exits above say when starters came out, not how the game went. This count was added after the freeze to answer that question. It is exploratory, and it uses leads lost (tied or behind at any later point), not official blown saves.
+
+| Starter left with a lead | Times | Lead later lost | Game lost |
+| --- | --- | --- | --- |
+| League, 2015 to 2025 | 21,374 | 25.1% | 15.8% |
+| Blue Jays, 2015 to 2025 | 722 | 23.4% | 15.0% |
+| League, 2026 | 2,023 | 26.1% | 17.0% |
+| Blue Jays, 2026 | 49 | 14.3% (7) | 12.2% (6) |
+
+- **More leads are lost after the starter leaves.** From the 5th inning on, 5,093 were lost after an exit and 4,111 with the starter still in (2015 to 2025).
+- **In similar spots, staying in was no safer.** Pulls were matched to moments where the starter stayed in, by inning, lead, outs, runners, home or away, pitch count range and runs allowed (innings 5 to 8, leads of 1 to 4, 2015 to 2026). The lead was lost 32.6% of the time either way (difference 0.0 ± 1.2 points). The game was lost 20.6% against 20.1% (difference 0.5 ± 1.0).
+- **Quick-hook teams do not clearly lose more or fewer leads.** The correlation across 30 teams is 0.12.
+- **This does not show the pulls were right.** Managers leave in the pitchers they trust, and the match does not include pitcher or bullpen quality.
+
+Scripts: `exploratory/blown_leads.py` and `blown_leads_read.py` in the data folder.
+
 ## What this does not show
 - **Who is right.** A quick hook can be a good plan.
 - **Why.** Front offices, pitch limits and rotations all shape exits. A team whose starters our ratings misjudge would also look different.
