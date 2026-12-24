@@ -90,7 +90,7 @@ The rules are in [docs/freeze.md](docs/freeze.md). Results are saved in `results
 uv run pull-timing-feasibility        # how small a gap could the data reveal? Shows no real result
 uv run pull-timing-leverage --planted # check the pipeline finds gaps planted in made-up results
 uv run pull-timing-leverage           # run the study and save every table
-uv run python scripts/leverage_study.py  # all of it: tables, published copies and the three charts
+uv run python scripts/leverage_study.py  # rebuild the results, publish the tables and draw the charts
 ```
 
 The findings are in [RESULTS.md](docs/leverage-study/RESULTS.md). This is a separate exploratory study: the rules are in [PREREG.md](docs/leverage-study/PREREG.md) and the range-width check is in [FEASIBILITY.md](docs/leverage-study/FEASIBILITY.md).

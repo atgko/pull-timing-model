@@ -106,6 +106,6 @@ None stands out after correction (`tests`). With starters in relief the Jays gap
 
 Avoid "the bullpen was fine", "the Jays were unlucky", and the four-of-eight figure without how often they led. Every published figure needs the notice below.
 
-To rebuild everything: `uv run python scripts/leverage_study.py`.
+To rebuild the results and charts: `uv run python scripts/leverage_study.py`. It copies the saved tables from the two checks on made-up data. To rerun those first: `uv run pull-timing-feasibility` and `uv run pull-timing-leverage --planted`.
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
