@@ -62,6 +62,25 @@ The exits above say when starters came out, not how the game went. This count wa
 
 Scripts: `exploratory/blown_leads.py` and `blown_leads_read.py` in the data folder.
 
+## The rest of the inning after the exit
+Also exploratory and added after the freeze. Runs charged to each starter match the official pitching lines in every start, 2015 to 2026.
+
+| After the starter left | Blue Jays, 2015 to 2025 | League, 2015 to 2025 | Blue Jays, 2026 |
+| --- | --- | --- | --- |
+| Exits with runners on | 562 of 1,547 | 16,448 of 46,763 | 50 of 131 |
+| Starter was then charged an earned run | 180 (32%) | 34% | 12 (24%) |
+| Earned runs added to starters | 236 | 7,870 | 19 |
+| Runners left on who scored | 30% (265 of 875) | 33% | 27% (22 of 81) |
+| Runner in scoring position: no more runs that inning | 59% (228 of 388) | 56% | 67% (22 of 33) |
+| Reliever started a fresh inning: 1-2-3 | 34% (295 of 878) | 33% | 32% (22 of 68) |
+| Reliever started a fresh inning: scoreless | 73% (642 of 878) | 74% | 91% (62 of 68) |
+
+- **The Jays are close to the league.** With their mix of runners and outs, an average team would escape 57% of the jams. The Jays' 59% has a range of 54 to 64%.
+- **Similar spots where the starter stayed in went about the same,** league-wide, innings 5 to 8, 2015 to 2026. Jams escaped: 56.4% pulled, 57.4% stayed (difference -1.0 ± 1.3 points). 1-2-3 innings: 33.0% and 32.9% (0.1 ± 1.2). Scoreless innings: 74.2% and 72.8% (1.4 ± 1.2), a small edge for the fresh reliever.
+- **The same limit applies.** The match does not include pitcher or bullpen quality.
+
+Scripts: `exploratory/after_exit.py` and `after_exit_read.py` in the data folder.
+
 ## What this does not show
 - **Who is right.** A quick hook can be a good plan.
 - **Why.** Front offices, pitch limits and rotations all shape exits. A team whose starters our ratings misjudge would also look different.

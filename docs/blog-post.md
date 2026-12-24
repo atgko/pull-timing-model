@@ -43,6 +43,17 @@ But leaving him in isn't safe either. I matched each pull with similar moments w
 
 That doesn't prove the pulls were right. Managers tend to leave in the pitchers they trust, and I can't fully account for that. But a blown lead on its own doesn't show the pull was a bad call.
 
+## What happened right after the Jays made the change
+I also looked at the rest of the inning after every Jays pitching change from 2015 to 2025.
+
+| After the starter left | Blue Jays | League |
+| --- | --- | --- |
+| Runner in scoring position, and the reliever got out of it with no more runs | 59% | 56% |
+| Runners on, and the starter was charged with at least one more earned run | 32% | 34% |
+| Reliever started a fresh inning and went 1-2-3 | 34% | 33% |
+
+Jays relievers added 236 earned runs to their starters' lines over 11 seasons. That sounds like a lot, but it's slightly fewer per chance than the rest of the league, and close enough to call it average.
+
 ## Back to Cease
 With a 10-0 lead, the game wasn't really at risk. The average manager would have taken him out about five batters sooner. Whether a shot at history is worth the extra pitches is a question for people, not a model.
 
