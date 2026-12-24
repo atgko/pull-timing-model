@@ -1,34 +1,33 @@
 # LinkedIn post (draft for Athavan)
 
-Attach `docs/images/league-chart.png`.
+Attach `docs/images/league-chart.png`, which carries the full Retrosheet notice.
 
 ---
 
-Every baseball fan has yelled at the TV about a manager pulling his starter too early, or too late.
+July 8. Dylan Cease has thrown 8 no-hit innings for my Blue Jays. We're up 10-0, and he's at 115 pitches.
 
-So I tested it: which MLB teams really have a quick hook?
+Do you send him back out for the 9th?
 
-I compared about 47,000 starts from 2015 to 2025 with what the average manager would have done in the same spot: same pitch count, score, inning, hitters due up and bullpen.
+The Jays did. He gave up a single and came out at 118 pitches, no-hitter gone.
 
-What I found:
+I'm a Jays fan, and we complain about this all the time. He left him in too long. He took him out too early. Sometimes in the same week.
 
-⚾ Nine of 30 teams stand out. By chance alone, it would be one or two.
-⚾ The Rays and Dodgers are the quickest, by about one batter a start.
-⚾ The White Sox and Nationals leave starters in longest.
-⚾ My Blue Jays? Almost exactly average. So much for my yelling.
+So I built a model to check: do the Jays really handle their starters differently from everyone else?
 
-The part I learned the most from was what didn't work.
+I compared about 47,000 MLB starts from 2015 to 2025 with what the average manager would have done in the same spot.
 
-My first idea was to say who was right and who was wrong. When I tested it on simulated seasons with known answers, it mostly measured how good a team's roster was, not what its manager did. So I dropped it.
+The answer: no. The Jays are almost exactly average.
 
-My prediction model also missed one of the two pass marks I set before looking at the results. It beat the simple rules of thumb on seasons it had never seen, but it was too confident. I'm reporting that instead of moving the goalposts.
+Nine of the 30 teams do stand out. The Rays and Dodgers pull their starters soonest, by about one batter a start. The White Sox leave theirs in the longest.
 
-So the chart shows who is different, not who is right.
+And that Cease start? He stayed in about 5 batters longer than the average manager would have left him. With a no-hitter on the line, I get it.
 
-I built it with Claude Code. I set the questions and the rules, and it wrote the code.
+One thing the model can't tell you is who's right. I tried to measure that too, but in testing it mostly picked up which teams had better rosters. So I left it out.
 
-Which team did you expect at the top?
+I built this with Claude Code. I set the questions and the rules, and it wrote the code.
 
-Data: Retrosheet. "The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at www.retrosheet.org."
+Jays fans: would you have sent Cease out for the 9th?
 
-#Baseball #DataAnalytics #BlueJays
+Data: Retrosheet (full notice on the chart)
+
+#BlueJays #Baseball #DataAnalytics
