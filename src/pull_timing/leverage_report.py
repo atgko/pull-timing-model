@@ -33,6 +33,7 @@ def curves(regular: pl.DataFrame) -> Tables:
     calibration = past.group_by("tenth").agg(
         pl.col("expected").mean(), pl.col("woba").mean().alias("actual")
     ).join(leverage.group_mean(past, ["tenth"]), on="tenth").sort("tenth")  # fmt: skip
+    jays = main.filter(RECENT, pl.col("team") == study.JAYS)
     return {
         "calibration": calibration,
         "curve": leverage.group_mean(main.with_columns(span, steps), ["span", "step"])
@@ -40,8 +41,11 @@ def curves(regular: pl.DataFrame) -> Tables:
         "bands": leverage.group_mean(main.with_columns(span), ["span", "band"]),
         "bands_with_starters": leverage.group_mean(regular.with_columns(span), ["span", "band"]),
         "bands_by_quality": leverage.group_mean(main.with_columns(span), ["span", "group", "band"]),
+        "jays_pooled": leverage.group_mean(jays, ["band"]).join(
+            jays.group_by("band").agg(pl.col("leverage").mean().alias("average_leverage")),
+            on="band"),
         "jays_bands": leverage.group_mean(
-            main.filter(RECENT, pl.col("team") == study.JAYS), ["season", "band"]),
+            jays, ["season", "band"]),
     }  # fmt: skip
 
 
@@ -97,6 +101,7 @@ def october_tables(plays: pl.DataFrame) -> tuple[Tables, pl.DataFrame]:
         if is_main:
             tables["october_" + event] = october.by_team(fitted, event)
     tables["october_ahead"] = pl.DataFrame([october.losses_from_ahead(games, 2025, study.JAYS)])
+    tables["october_led"] = october.chances_to_lose(games, 2025, study.JAYS)
     teams = october.playoff_teams(games)
     tables["october_champions"] = (
         tables["october_lost"].select("season", "team", lost="actual", lost_expected="expected")
@@ -157,6 +162,7 @@ def run(root: Path) -> Tables:
         "champions": going_in, "champions_test": pl.DataFrame([champions]),
         "tests": all_tests(tables["jays"], playoff_tests, tables, champions),
         "game7": game, "game7_changes": game.filter("new_pitcher"),
+        "turning_points": october.turning_points(plays, game7.names(players), 2025, study.JAYS),
         "jays_october_outings": game7.outings(plays, players, study.JAYS, 2025),
     }  # fmt: skip
 

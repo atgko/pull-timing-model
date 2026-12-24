@@ -90,3 +90,23 @@ def test_game_chart_ends_at_the_result_and_marks_changes():
     assert chart["new_pitcher"].to_list() == [False, True]
     assert chart["home_win_after"].to_list() == [0.9, 1.0]
     assert chart["pitcher_name"].to_list() == ["A X", "B Y"]
+
+
+def test_chances_to_lose_separates_one_team():
+    rows = pl.DataFrame({"season": 2025, "team": ["TOR", "TOR", "TOR", "A", "A"],
+                         "won": [0, 1, 0, 0, 1], "led": [True, True, False, False, True]})  # fmt: skip
+    found = october.chances_to_lose(rows, 2025, "TOR")
+    assert found.rows() == [("others", 2, 1, 0, 1), ("TOR", 3, 2, 1, 2)]
+
+
+def test_turning_points_include_lost_leads_and_the_tie_breaker():
+    lost = {"wteam": "VIS", "season": 2025, "date": 1, "batteam": "VIS", "inning": 9, "outs_pre": 0,
+            "batter": "b", "out_kind": "hr"}  # fmt: skip
+    plays = october.add_leads(pl.DataFrame([
+        batter(1, "s", 1, **lost), batter(2, "r", 1, **lost), batter(3, "r", 1, runs=1, **lost),
+        batter(4, "r", 0, **lost), batter(5, "q", 0, runs=1, **lost),
+        batter(6, "q", -1, runs=1, **lost),
+    ]))  # fmt: skip
+    names = pl.DataFrame({"id": ["r", "q", "b"], "name": ["R", "Q", "B"]})
+    found = october.turning_points(plays, names, 2025, "HOM")
+    assert found.select("pitcher_name", "lost").rows() == [("R", True), ("Q", False)]

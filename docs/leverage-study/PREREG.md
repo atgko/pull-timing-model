@@ -100,5 +100,7 @@ These three were written before the run but committed together with the results 
 **Logged after seeing results:**
 4. **Which October version is the main one.** The rules said to show every version but did not name the main one. The code used relievers only, with the relievers-used control, following the main-result rule and Athavan's Phase 0 answer. It matters: Jays leads lost has a p-value of 0.045 there and 0.198 with starters included. Neither survives the correction.
 5. **Extra count, exploratory:** how many postseason teams had four or more losses from ahead.
+6. **Game 7 win chances are not published.** Part C was run and reviewed, then left out of the write-up on 2026-12-24 at Athavan's request, because it retells the game without changing the finding. The code still produces it.
+7. **The October chart shows wins against expected wins,** not the share of losses that began with a lead. Chosen after seeing both. The share depends on how often a team led, so it is the weaker comparison. Both numbers are reported.
 
 The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".

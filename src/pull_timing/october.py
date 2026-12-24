@@ -104,6 +104,7 @@ def by_team(rows: pl.DataFrame, happened: str) -> pl.DataFrame:
     return rows.group_by(TEAM).agg(
         pl.len().alias("chances"), pl.col(happened).cast(int).sum().alias("actual"),
         pl.col("chance").sum().alias("expected"),
+        (pl.col("chance") * (1 - pl.col("chance"))).sum().alias("variance"),
     ).with_columns(ratio=pl.col("actual") / pl.col("expected")).sort(TEAM)  # fmt: skip
 
 
@@ -144,6 +145,34 @@ def losses_from_ahead(games: pl.DataFrame, season: int, team: str) -> dict[str, 
             "other_ahead": int(ahead.sum()), "rate": float(rate), "low": float(low),
             "high": float(high), "chance_of_this_many": tail,
             "p_value": min(1.0, 2 * tail)}  # fmt: skip
+
+
+def chances_to_lose(games: pl.DataFrame, season: int, team: str) -> pl.DataFrame:
+    """How often one team and all others led when the starter left, and lost from there."""
+    is_team = (pl.col("season") == season) & (pl.col("team") == team)
+    who = pl.when(is_team).then(pl.lit(team)).otherwise(pl.lit("others")).alias("who")
+    lost = pl.col("won") == 0
+    return games.group_by(who).agg(
+        pl.len().alias("games"), pl.col("led").sum().alias("led"),
+        (pl.col("led") & lost).sum().alias("led_and_lost"), lost.sum().alias("losses"),
+    ).sort("who", descending=True)  # fmt: skip
+
+
+def turning_points(plays: pl.DataFrame, names: pl.DataFrame, season: int, team: str
+                   ) -> pl.DataFrame:  # fmt: skip
+    """In games lost after the starter left ahead: each time a lead or a tie was given up."""
+    own = plays.filter(pl.col("season") == season, pl.col("team") == team, ~pl.col("won"),
+                       "relief")  # fmt: skip
+    ahead = pl.col("lead").first().over("gid", order_by="pa_number") > 0
+    gave_up_tie = (pl.col("lead") == 0) & (pl.col("out_runs") > 0)
+    return (
+        own.filter(ahead).filter(pl.col("lost") | gave_up_tie)
+        .join(names.rename({"id": "pitcher", "name": "pitcher_name"}), on="pitcher", how="left")
+        .join(names.rename({"id": "batter", "name": "batter_name"}), on="batter", how="left")
+        .sort("date", "pa_number")
+        .select("date", "batteam", "inning", "outs_pre", "lead", "out_runs", "out_kind",
+                "pitcher_name", "batter_name", "lost")
+    )  # fmt: skip
 
 
 def playoff_teams(games: pl.DataFrame) -> pl.DataFrame:

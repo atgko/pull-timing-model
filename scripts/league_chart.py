@@ -109,18 +109,22 @@ def draw(teams: list[dict]) -> str:
             f'<rect width="100%" height="100%" fill="{SURFACE}"/>{"".join(parts)}</svg>')  # fmt: skip
 
 
-def main() -> None:
-    found = json.loads((data_dir() / "results" / "league.json").read_text(encoding="utf8"))
-    svg = draw(found["teams_2015_to_2025"])
+def render(svg: str, name: str, height: int = HEIGHT) -> None:
+    """Save a chart as SVG and PNG."""
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "league-chart.svg").write_text(svg, encoding="utf8")
+    (OUT / f"{name}.svg").write_text(svg, encoding="utf8")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         page = Path(folder) / "chart.html"
         page.write_text(f'<meta charset="utf8"><body style="margin:0">{svg}', encoding="utf8")
         subprocess.run([CHROME, "--headless", "--disable-gpu", "--hide-scrollbars",
                         f"--user-data-dir={folder}/profile", "--force-device-scale-factor=2",
-                        f"--window-size={WIDTH},{HEIGHT}", f"--screenshot={OUT / 'league-chart.png'}",
+                        f"--window-size={WIDTH},{height}", f"--screenshot={OUT / name}.png",
                         page.as_uri()], check=True, capture_output=True, timeout=90)  # fmt: skip
+
+
+def main() -> None:
+    found = json.loads((data_dir() / "results" / "league.json").read_text(encoding="utf8"))
+    render(draw(found["teams_2015_to_2025"]), "league-chart")
 
 
 if __name__ == "__main__":

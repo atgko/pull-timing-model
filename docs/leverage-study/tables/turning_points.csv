@@ -1,0 +1,10 @@
+date,batteam,inning,outs_pre,lead,out_runs,out_kind,pitcher_name,batter_name,lost
+2025-10-07,NYA,4,1,3,3,hr,Louis Varland,Aaron Judge,true
+2025-10-07,NYA,5,1,0,1,hr,Louis Varland,Jazz Chisholm,false
+2025-10-17,SEA,8,0,1,1,hr,Brendon Little,Cal Raleigh,true
+2025-10-17,SEA,8,0,0,4,hr,Seranthony Dominguez,Eugenio Suarez,false
+2025-10-27,LAN,5,2,1,1,single,Mason Fluharty,Freddie Freeman,true
+2025-10-27,LAN,7,1,1,1,hr,Seranthony Dominguez,Shohei Ohtani,true
+2025-10-27,LAN,18,0,0,1,hr,Brendon Little,Freddie Freeman,false
+2025-11-01,LAN,9,1,1,1,hr,Jeff Hoffman,Miguel Rojas,true
+2025-11-01,LAN,11,2,0,1,hr,Shane Bieber,Will Smith,false
