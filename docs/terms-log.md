@@ -21,7 +21,7 @@ Each source's terms as read, when they were read, and what the project does abou
   > The information used here was obtained free of charge from and is copyrighted by Retrosheet. Interested parties may contact Retrosheet at "www.retrosheet.org".
 
 - **Robots file:** disallows `/boxesetc/` and `/gamelogs/`. The project uses neither.
-- **What the project does:** downloads the season CSV archives from `/downloads/`, once each. Season files for 2012 through 2026 are listed.
+- **What the project does:** downloads the season CSV archives from `/downloads/`, once each. Season files for 2012 through 2026 are listed. Also downloads the ejections list (`/ejections.zip`), once.
 
 ## Brill, Deshpande and Wyner repository
 

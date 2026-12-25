@@ -1,0 +1,7 @@
+kind,test,who,control,chances,actual,expected,ratio,low,high,teams_compared,teams_lower,p_value
+secondary,leads lost per batter,relievers,with relievers-used control,138,6,2.31152,2.59570,0.77983,5.35568,29,25,0.04460
+robustness,leads lost per batter,with starters,with relievers-used control,173,6,3.29972,1.81834,0.61498,3.73194,27,22,0.19760
+secondary,lead conversion,all games,with relievers-used control,12,8,8.55573,0.93505,0.55854,1.31431,31,7,0.97240
+robustness,leads lost per batter,relievers,no control,138,6,2.28250,2.62869,0.79916,5.35105,29,25,0.04220
+robustness,leads lost per batter,with starters,no control,173,6,3.29304,1.82202,0.61957,3.72252,27,22,0.19820
+robustness,lead conversion,all games,no control,12,8,9.21169,0.86846,0.48632,1.23758,31,5,0.56880

@@ -1,60 +1,67 @@
 # TODO
 
-What's next on the model, in order. Last updated 2026-12-22.
+What's next on the model, in order. Last updated 2026-12-24.
 
 - Website tasks: `Portfolio Site Backlog.md` in the Obsidian vault
 - What happened and why: `Dev Log/` in the vault
 - Rules for modeling choices: the [PRD](Pull-Timing%20Model%20PRD.md)
 
+## Decided 2026-12-23
+
+- **Hidden form:** report teams against the league average only. No claim that managers as a group are early or late.
+- **Gate 1:** the pass marks stay. A miss is published as it is. Any rework becomes version 2, tested on a season not used yet.
+- **Bullpen cost:** 0.02 runs, shown from 0 to 0.05.
+- **Actual runs:** shown beside the score, not in it.
+- **Projecting past the exit:** up to 6 batters, no extra fatigue. Also show 3 and 9.
+- **Left out:** injuries, ejections and bullpen days. Four Blue Jays close calls stay in, shown both ways. Lauer on April 5, 2026 is out.
+- **Day so far:** goes into the model.
+- **What the project reports:** exits against the average manager first, then runs lost to timing. The PRD is updated.
+
+## Results are in
+
+Nine of 30 teams stand out over 2015 to 2025. The Rays and Dodgers are quickest, and the Blue Jays are average. Gate 1 was missed on calibration. See [docs/results-2026.md](docs/results-2026.md) and [docs/gate-1.md](docs/gate-1.md).
+
+## Needs your review
+
+- [ ] **1. LinkedIn post:** [draft](docs/linkedin-post.md) and [chart](docs/images/league-chart.png). Make it sound like you.
+- [x] **2a. Merge the work into `main`.** Done 2026-12-24, with the [leverage study](docs/leverage-study/RESULTS.md).
+- [ ] **2b. Make the repo public?** It is still private.
+
 ## Pick up here
 
-- [ ] **Free up memory first.** The steps below load whole seasons. Aim for about 3 GB free (an estimate). Run one heavy step at a time.
-- [ ] **1. Check the 2023 and 2026 Savant data against Retrosheet.** `reconcile.py` only covers 2015 to 2019 and needs extending. Check that the data is sound only: no Blue Jays results.
-- [ ] **2. Test velocity on 2023.** In 2017, each 1 mph lost went with about 11 more wOBA points (5 to 18). Rerun the same test, unchanged, on 2023. Start from `C:/data/pull-timing/exploratory/signals.py` and `sig2.py`, which are written for 2017. Compare with [docs/fatigue-2017.md](docs/fatigue-2017.md).
-- [ ] **3. Join the reliever ratings to the decision points.**
-- [ ] **4. Build the main outcome model on Retrosheet** (multinomial logit). Train on 2015 to 2022 and tune on 2023. It has to beat "third time through" in [docs/baselines-2023.md](docs/baselines-2023.md).
-  - [ ] Add park and home or road to the baselines too, so the model isn't credited for them
-  - [ ] Test whether handedness and bullpen availability each improve predictions, and drop what doesn't
-  - [ ] Test whether velocity improves the model where Savant data exists
-  - [ ] Check how much accuracy a boosted model would add
+- [ ] **Blue Jays both ways:** with and without the hand-checked injury exits and close calls
+- [ ] **Two sensitivity checks:** reliever actually used, regression strength
+- [ ] **Web story** on the portfolio site, from `results/league.json`
+- [ ] **Pulled versus not-pulled comparison** (full version only)
+- [ ] **Version 2:** fix the calibration, tested on a season not used yet
 
-## Then
+## Can wait
 
-- [ ] **5. Decision value:** starter minus average rested reliever, minus the bullpen cost
-- [ ] **6. Pull point:** batters early or late, with intervals, projecting past the exit for early pulls
-- [ ] **7. Planted-effect test and sensitivity checks**
-- [ ] **8. Pulled versus not-pulled comparison** (full version only)
-- [ ] **9. Injuries and ejections:** flag ejections, and hand-check the Jays' 2025 and 2026 starts without looking at model results
-- [ ] **10. Model card**
-- [ ] **11. Freeze the model, then run Gate 1 once** on 2024 and 2025
-- [ ] **12. Only then:** Blue Jays 2026 deep dive, 2025 spotlight and league chart
-- [ ] **13. Export results** as one JSON file for the website
-
-## Decisions for Athavan
-
-Needed before any team results are seen:
-
-- [ ] **Baselines:** happy with talent plus a single step at 100 pitches or the third time through, with lineup slot in all of them?
-- [ ] **Near miss at Gate 1:** what happens if the calibration slope lands just outside 0.9 to 1.1? One season only measures it to about ±0.15.
-- [ ] **Bullpen cost:** the headline value and its low-to-high range
-- [ ] **Projecting past the exit:** how far, and what to assume about fatigue
-- [ ] **What counts as a result worth writing about,** including a null result
-
-Can wait until the model is frozen:
-
-- [ ] **Blue Jays 2025 Savant games:** go-ahead under MLB's terms (see [docs/terms-log.md](docs/terms-log.md))
+- [ ] **Blue Jays 2025 Savant games:** go-ahead under MLB's terms (see [docs/terms-log.md](docs/terms-log.md)). Less needed now, because nothing from Savant is in the model.
 
 ## Don't forget
 
-- 2024 and 2025 stay held out, and no Blue Jays 2025 or 2026 results until the model is frozen.
+- Gate 1 has been run. 2024 and 2025 can no longer test a new version.
 - Savant is approved for 2017, 2023 and 2026 only, and all three are downloaded.
 - Data lives in `C:/data/pull-timing` and never goes to GitHub.
+- Heavy steps need 1.5 to 2.5 GB of free memory. Run one at a time, and close other programs first.
 
 ## Done
 
+- [x] Model frozen, Gate 1 run once, league report and chart made
 - [x] Reproduced the 2017 times-through-the-order result
-- [x] Savant 2017, 2023 and 2026 downloaded; 2017 checked against Retrosheet
-- [x] Decision points built, 2015 to 2026
-- [x] Fatigue signals tested on 2017: velocity is the only one worth keeping
+- [x] Savant 2017, 2023 and 2026 downloaded, and every pitching appearance matched to Retrosheet
+- [x] Decision points built, 2015 to 2026, with ejections flagged
+- [x] Velocity retested on 2023: not confirmed, left out ([docs/velocity-2023.md](docs/velocity-2023.md))
 - [x] Relievers rated, with who was rested before each game
-- [x] Baselines built and scored on 2023
+- [x] Baselines built and scored on 2023, now with park and home or road
+- [x] Outcome model built. Handedness kept; bullpen state, velocity and boosting dropped
+- [x] Reliever model, decision value and pull point written and tested on made-up data
+- [x] Bullpen days flagged and left out for every team
+- [x] Day-to-day form measured ([docs/form.md](docs/form.md))
+- [x] Intervals rebuilt, and the planted-effect test redone on team comparisons
+- [x] Blue Jays exits recorded in code
+- [x] Gate 1 and league report built and rehearsed. The report writes one JSON file for the website
+- [x] Sensitivity checks on settings ([docs/sensitivity.md](docs/sensitivity.md)) and model card
+- [x] Day so far switched on and 2023 rescored
+- [x] Exits against the average manager and runs lost to timing built, and tested on simulated leagues

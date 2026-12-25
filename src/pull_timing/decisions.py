@@ -24,6 +24,7 @@ from pull_timing.plays import (
     clean_plays,
     pitching_lines,
     plate_appearances,
+    read_ejections,
     read_table,
 )  # fmt: skip
 
@@ -34,6 +35,8 @@ USUAL_STARTS = 5  # recent starts that define a pitcher's usual pitch count
 SHORT_EXIT_BATTERS = 18
 LONG_ABSENCE_DAYS = 20
 OPENER_PITCHES = 45
+RECENT_OUTINGS = 5  # outings that show whether a starter is really a reliever
+STRETCHED_OUT = 60  # pitches in a recent outing that make a reliever ready to start
 SEVEN_INNING_YEARS = (2020, 2021)  # doubleheader games were scheduled for seven innings
 
 
@@ -100,9 +103,7 @@ def add_upcoming(appearances: pl.DataFrame, bats: pl.DataFrame, throws: pl.DataF
         (pl.col(f"next_{step + 1}_bats") == pl.col("starter_hand")).cast(pl.Int64)
         for step in range(WINDOW)
     ]
-    return frame.with_columns(pl.sum_horizontal(same).alias("same_hand_next_3")).drop(
-        "known_lineup", *LINEUP
-    )
+    return frame.with_columns(pl.sum_horizontal(same).alias("same_hand_next_3")).drop(LINEUP)
 
 
 def pitcher_history(lines: pl.DataFrame) -> pl.DataFrame:
@@ -116,6 +117,10 @@ def pitcher_history(lines: pl.DataFrame) -> pl.DataFrame:
         pl.col("date").shift(-1).over("pitcher").alias("next_date"),
         pl.col("batters").shift(-1).over("gid", "pitteam", order_by="order")
         .alias("second_batters"),
+        (~pl.col("started")).cast(pl.Float64).shift(1)
+        .rolling_mean(RECENT_OUTINGS, min_samples=1).over("pitcher").alias("relief_share"),
+        pl.col("pitches").shift(1).rolling_max(RECENT_OUTINGS, min_samples=1).over("pitcher")
+        .alias("recent_high"),
     )  # fmt: skip
     starts = outings.filter("started").with_columns(
         pl.col("pitches").shift(1).rolling_mean(USUAL_STARTS, min_samples=1).over("pitcher")
@@ -129,6 +134,9 @@ def pitcher_history(lines: pl.DataFrame) -> pl.DataFrame:
          & (away >= timedelta(days=LONG_ABSENCE_DAYS))).alias("flag_long_absence"),
         ((pl.col("pitches") <= OPENER_PITCHES)
          & (pl.col("second_batters") > pl.col("batters"))).fill_null(False).alias("flag_opener"),
+        # A reliever starting on a bullpen day. His exit was planned before the game.
+        ((pl.col("relief_share") > 0.5) & (pl.col("recent_high") < STRETCHED_OUT))
+        .fill_null(False).alias("flag_bullpen_day"),
     )  # fmt: skip
 
 
@@ -174,6 +182,23 @@ def select_decisions(appearances: pl.DataFrame) -> pl.DataFrame:
     ).filter(pulls_before == 0, pl.col("batters_faced") >= ORDER_SIZE)
 
 
+def flag_ejections(decisions: pl.DataFrame, ejections: pl.DataFrame) -> pl.DataFrame:
+    """Mark starts that ended because the starter was thrown out, not because he was pulled.
+
+    A starter thrown out later, from the dugout, was already pulled, so the inning must match
+    his last decision point or the one before it.
+    """
+    thrown_out = ejections.rename({"person": "starter"}).unique(["gid", "starter"])
+    last = pl.col("inning").max().over(SIDE)
+    ended_then = (pl.col("ejected_in") == -1) | (last - pl.col("ejected_in")).is_between(0, 1)
+    ended_by_pull = pl.col("pulled").any().over(SIDE)
+    return (
+        decisions.join(thrown_out, on=["gid", "starter"], how="left")
+        .with_columns((ended_then & ended_by_pull).fill_null(False).alias("flag_ejected"))
+        .drop("ejected_in")
+    )
+
+
 def build_season(root: Path, year: int) -> pl.DataFrame:
     plays = clean_plays(read_table(root, year, "plays"))
     players = read_table(root, year, "allplayers").unique("id")
@@ -187,7 +212,7 @@ def build_season(root: Path, year: int) -> pl.DataFrame:
     state = add_window(add_starter_state(plate_appearances(plays)))
     frame = add_upcoming(state, players.select("id", "bat"), players.select("id", "throw"))
     return (
-        select_decisions(frame)
+        flag_ejections(select_decisions(frame), read_ejections(root))
         .join(pitcher_history(lines), on=SIDE, how="left")
         .join(bullpen_use(lines), on=SIDE, how="left")
         .join(games, on="gid", how="left")
@@ -196,7 +221,7 @@ def build_season(root: Path, year: int) -> pl.DataFrame:
             (pl.col("inning") > pl.col("scheduled_innings")).alias("flag_extra_innings"),
             (pl.col("hits") == 0).alias("no_hitter"),
         )
-        .drop("resumed")
+        .drop("resumed", "bathand", "pithand")
         .sort("date", "gid", "pitteam", "pa_number")
     )
 

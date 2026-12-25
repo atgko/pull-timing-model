@@ -11,7 +11,7 @@ Dec 2, 2026 · @Athavan Elangko
 
 ## Summary
 
-The model scores each moment a manager could have pulled a starting pitcher, and reports how many batters early or late the actual pull was, with an uncertainty range. It judges the decision on what was knowable at the time, never on what happened next.
+The model scores each moment a manager could have pulled a starting pitcher. It reports which teams pull earlier or later than the average manager would in the same spots, and how many expected runs that timing cost, each with an uncertainty range. It judges the decision on what was knowable at the time, never on what happened next.
 
 **Goals**
 
@@ -50,6 +50,23 @@ These settle gaps found in the first draft. The sections below are updated to ma
 | Schedule | Full version, mid February 2027 |
 | Working split | Claude codes, tests and models first; Athavan does acceptance testing and questions results along the way |
 
+## Decisions from the December 23, 2026 review
+
+These replace the older wording wherever the two disagree. Simulated seasons showed that batters early or late against the model mostly reflects a team's roster, not its manager's habits.
+
+| Topic | Decision |
+| --- | --- |
+| Headline | Who pulls early or late **compared with the average manager in the same spots**, in batters. It says who is different, not who is right |
+| Second measure | **Expected runs lost to timing**, by the model's own numbers. It says what the difference is worth |
+| Batters early or late against the model | No longer a team result. The model's pull point is still used for single moments and the guess-then-reveal cards |
+| Claims about managers as a group | None. Teams are only compared with the league average |
+| Starter's day so far | Goes into the model as one input, pulled hard toward zero |
+| Bullpen cost | 0.02 runs, shown from 0 to 0.05 |
+| Projecting past the exit | Up to 6 batters with no extra fatigue. Also shown at 3 and 9 |
+| Actual runs | Shown beside the score, never in it |
+| Bullpen days | Left out for every team |
+| If Gate 1 is missed | Publish it as it is. Any rework is version 2, tested on a season not used yet |
+
 ## Research questions and success criteria
 
 Five questions drive the model. Each one maps to a test the model must pass before any writing starts.
@@ -58,9 +75,9 @@ Five questions drive the model. Each one maps to a test the model must pass befo
 | --- | --- | --- |
 | 1. Fade | At what pitch count or batter count does a starter fall below his own baseline, and which signals move first? | Per-pitcher fade curves for velocity, release point, extension, spin, command and contact quality, with intervals |
 | 2. Times through the order | How much of the late-game decline is batter familiarity and how much is fatigue? | Separate estimates of both effects from one model that includes pitch count and times through the order together |
-| 3. Pull timing | At each decision point, is the starter or a reliever expected to do better over the next three batters? | A batters-early-or-late number per start, with an interval |
+| 3. Pull timing | At each decision point, is the starter or a reliever expected to do better over the next three batters? | Expected runs lost to timing, with an interval |
 | 4. Matchup | Does handedness change the decision, and how often do managers pull for it? | An out-of-sample test of whether adding platoon improves next-three-batter predictions |
-| 5. Team differences | Do some teams pull systematically early or late, and where do the Blue Jays sit? | Team-season estimates with intervals, flagged only where the interval excludes the league average |
+| 5. Team differences | Do some teams pull earlier or later than the average manager would in the same spots, and where do the Blue Jays sit? | Batters longer or shorter than the average manager by team-season, with intervals, flagged only where the interval excludes the league average |
 
 **Ready to write when all of these hold** (starting hypotheses):
 
@@ -103,6 +120,10 @@ The outcome is plate appearance run value in wOBA points. For batted balls use e
 **Step 3: decision value.** Decision value is the starter's expected runs allowed minus the reliever's over the window, minus a bullpen carryover cost, since using a reliever today costs availability tomorrow. Treat that cost as a parameter: fix one headline value before seeing any team results, and show how conclusions move across a low-to-high range. Version 1 sums expected wOBA differences. Version 2 simulates the base-out sequence to get runs and win probability, scaled by leverage. A positive value means pulling would have helped. The carryover cost is not optional: in Finigan, Mills and Stone's model, the best pull point is where the reliever beats the starter by at least that cost, so a small positive gap before netting it out is not a late pull. Report results in win probability as well as runs, since the papers use different objectives.
 
 **Step 4: pull timing.** The model's pull point for a start is the first decision point where the best estimate of decision value, net of the carryover cost, is above zero. Uncertainty does not move the pull point, because requiring the edge to clear its own noise would delay the model and make managers look early. Batters early or late is the actual pull point minus the model's, counted in batters faced, with an interval from a bootstrap. If the interval includes zero, the call is a close call.
+
+**Step 5: the average manager.** For one season at a time, fit the chance of a pull at each decision point from what the manager could see (pitch count, batters faced, score, inning, runners, results so far, starter and hitter ratings, bullpen state). Fit the batters a starter usually still faces if he is left in. Leaving him in where the average manager often pulls counts as longer, and pulling him where the average manager rarely does counts as shorter. This uses no reliever estimate, bullpen cost or pull point. The pitcher's usual pitch count is left out, because it is partly his manager's doing.
+
+**Step 6: runs lost to timing.** Each batter faced on the wrong side of the model's numbers costs the size of the edge at that moment. Actual results are never used. Noise can only add to this total, so its level runs high and teams are compared with the league average.
 
 **Projecting past the exit.** When the starter leaves before the model would have pulled him, the pull point is not observed. Project him forward against the next hitters in the lineup, advancing pitch count and times through the order, until decision value crosses zero or a cap is reached. This is an extrapolation: early calls carry wider intervals, are labeled as projected, and fatigue signals after the exit are assumed rather than measured. Fix the cap and the fatigue assumption before seeing team results, and report how many starts hit the cap.
 
@@ -208,7 +229,7 @@ The goal is to find out whether the model is right before anyone sees a scorecar
 | Known cases | Replay famous pulls and stays (for example high-profile postseason exits, which are out of scope for scoring but fine as sanity checks) | Model output is explainable, not necessarily agreeing |
 | Sensitivity | Window of one versus three batters, carryover cost range, reliever lens, regression strength | Headline conclusions don't flip across the plausible range |
 
-**What a result looks like.** The main output is a season report. For each team, report average batters early or late with an interval across starts, set against the league. For each pitcher, report the same, with a close-call label where the interval includes zero. For single starts, report batters early or late with an interval, plus the share of decision points where the model was confident. With about 30 starts per rotation spot, expect wide intervals for single pitchers and tighter ones for teams and full seasons. Say so on every output.
+**What a result looks like.** The main output is a season report. For each team, report batters longer or shorter than the average manager, then expected runs lost to timing, each with an interval and set against the league. For each pitcher, report the same, with a close-call label where the interval includes zero. For single starts, report batters early or late with an interval, plus the share of decision points where the model was confident. With about 30 starts per rotation spot, expect wide intervals for single pitchers and tighter ones for teams and full seasons. Say so on every output.
 
 **Guarding against hindsight.** Features use only information available at the decision time. The reliever's actual performance is never an input to the starter's score. The one place the realized result appears is the realized lens, and it is labeled as such.
 
@@ -237,7 +258,7 @@ The model reports what the numbers favored. It does not rule on whether a manage
 - Return from injury or a known innings limit (from game logs; marked unknown where it can't be derived)
 - Doubleheader, short rest, or a heavily used bullpen the day before
 
-Flagged decision points stay out of the headline averages, get their own table, and are shown with their context. In version 1 the flags are for reporting, not model inputs. A no-hitter changes the manager's objective, not the expectation: results so far are weak evidence of true talent, and the model scores expected quality, so it says what it would say anyway.
+Flagged decision points stay out of the headline averages, get their own table, and are shown with their context. In version 1 the flags are for reporting, not inputs to the outcome model. A no-hitter changes the manager's objective, not the expectation: results so far are weak evidence of true talent, and the model scores expected quality, so it says what it would say anyway.
 
 **Likely critiques and planned answers.**
 
@@ -293,7 +314,7 @@ The output is an annual report, not a live product. One batch run after the regu
 
 **What is in a report.**
 
-- A league table of batters early or late by team, with intervals
+- A league table by team: batters longer or shorter than the average manager, then expected runs lost to timing, with intervals
 - A Blue Jays 2026 deep dive, with a 2025 spotlight on the World Series run that includes selected playoff decisions, labeled as outside the model's training
 - Pull timing across the league from 2015 to 2025, as history
 - Backlog: a page or card per team, revisited after the next completed season if the first edition is well received
@@ -314,7 +335,7 @@ The output is an annual report, not a live product. One batch run after the regu
 
 **Timing.** MLB locked out its players on December 2, which leaves a stretch with no new baseball and suits a release aimed at readers who have nothing else to read. [AP reports](https://www.kctv5.com/2026/12/02/mlb-says-it-is-locking-out-players-advancing-labor-fight-that-risks-2027-season/) the lockout threatens opening day on March 24 and perhaps the whole 2027 season, so the first edition's date does not depend on when games resume. Later editions publish after the World Series, when the season is complete and attention is still on baseball. Graphics use no player photos.
 
-**Launch package.** A scrolling web story on the existing portfolio site, one headline graphic (a league chart of batters early or late by team, with intervals and the Blue Jays highlighted), and the repo with the model card. The launch is aimed at Blue Jays fans, LinkedIn and recruiters, and Athavan's own network. One-page cards for every team are on the backlog. A short screen-recorded walkthrough is optional and comes later, only if the graphics get traction.
+**Launch package.** A scrolling web story on the existing portfolio site, one headline graphic (a league chart of batters longer or shorter than the average manager by team, with intervals and the Blue Jays highlighted), and the repo with the model card. The launch is aimed at Blue Jays fans, LinkedIn and recruiters, and Athavan's own network. One-page cards for every team are on the backlog. A short screen-recorded walkthrough is optional and comes later, only if the graphics get traction.
 
 **Yearly cadence.** Each edition is versioned, with a changelog and rollback notes. The second edition reports what changed after feedback from the first.
 

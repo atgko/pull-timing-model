@@ -1,0 +1,12 @@
+kind,test,p_value,holm
+primary,2025 and 2026,0.51738,0.51738
+secondary,2025,0.31824,1.00000
+secondary,2026,0.90304,1.00000
+secondary,better relievers,0.60271,1.00000
+secondary,middle relievers,0.53719,1.00000
+secondary,worse relievers,0.85335,1.00000
+secondary,October leads lost per batter,0.04460,0.44600
+secondary,October lead conversion,0.97240,1.00000
+secondary,October losses from ahead,0.06728,0.53823
+secondary,"champions, going in",0.07909,0.55364
+secondary,team gaps beyond chance,0.05389,0.48505

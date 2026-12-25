@@ -16,6 +16,7 @@ GIBBS_BURN_IN = 1_000
 GIBBS_THINNING = 10
 MIN_PROBABILITY = 1e-300
 STANDARD_NORMAL = NormalDist()
+BLOCK_ROWS = 50_000  # rows handled at once, so memory does not grow with the data
 
 
 @dataclass(frozen=True)
@@ -24,21 +25,31 @@ class Fit:
     covariance: Array  # of coefficients.T.ravel(), so grouped by outcome
 
 
-def probabilities(design: Array, coefficients: Array) -> Array:
-    """Outcome probabilities, including the reference outcome in column 0."""
+def probabilities(design: Array, coefficients: Array, offset: Array | None = None) -> Array:
+    """Outcome probabilities, including the reference outcome in column 0.
+
+    offset is a known log-odds for each row and outcome, added with no coefficient.
+    """
     scores = design @ coefficients
+    scores = scores if offset is None else scores + offset
     scores = np.concatenate([np.zeros((*scores.shape[:-1], 1)), scores], axis=-1)
     exponentials = np.exp(scores - scores.max(axis=-1, keepdims=True))
     return exponentials / exponentials.sum(axis=-1, keepdims=True)
 
 
-def _hessian(products: Array, probs: Array, weights: Array, precision: Array) -> Array:
-    """Second derivatives. products holds each row's feature-by-feature products."""
+def _hessian(design: Array, probs: Array, weights: Array, precision: Array) -> Array:
+    """Second derivatives of the objective."""
     features, free = precision.shape
     left, right = np.triu_indices(free)
-    curvature = weights[:, None] * probs[:, left + 1] * ((left == right) - probs[:, right + 1])
     upper, across = np.triu_indices(features)
-    totals = products.T @ curvature
+    totals = np.zeros((upper.size, left.size))
+    for start in range(0, len(design), BLOCK_ROWS):
+        rows = slice(start, start + BLOCK_ROWS)
+        block, chance = design[rows], probs[rows]
+        curvature = (
+            weights[rows, None] * chance[:, left + 1] * ((left == right) - chance[:, right + 1])
+        )
+        totals += (block[:, upper] * block[:, across]).T @ curvature
     blocks = np.zeros((free, free, features, features))
     blocks[left[:, None], right[:, None], upper, across] = totals.T
     blocks[left[:, None], right[:, None], across, upper] = totals.T
@@ -53,25 +64,24 @@ def fit(
     precision: Array,
     weights: Array | None = None,
     start: Array | None = None,
+    offset: Array | None = None,
 ) -> Fit:
     """Posterior mode and its normal approximation, under zero-mean normal priors."""
     weights = np.ones(len(outcome)) if weights is None else weights
     free = precision.shape[1]
     observed = np.eye(free + 1)[outcome][:, 1:]
-    upper, across = np.triu_indices(design.shape[1])
-    products = design[:, upper] * design[:, across]
     coefficients = np.zeros(precision.shape) if start is None else start
 
     def objective(candidate: Array) -> float:
-        chosen = probabilities(design, candidate)[np.arange(len(outcome)), outcome]
+        chosen = probabilities(design, candidate, offset)[np.arange(len(outcome)), outcome]
         return float(-(weights @ np.log(chosen)) + 0.5 * (precision * candidate**2).sum())
 
     value = objective(coefficients)
     for _ in range(MAX_ITERATIONS):
-        probs = probabilities(design, coefficients)
+        probs = probabilities(design, coefficients, offset)
         residual = weights[:, None] * (probs[:, 1:] - observed)
         gradient = (design.T @ residual + precision * coefficients).T.ravel()
-        hessian = _hessian(products, probs, weights, precision)
+        hessian = _hessian(design, probs, weights, precision)
         step = np.linalg.solve(hessian, gradient)
         if gradient @ step < TOLERANCE:
             return Fit(coefficients, np.linalg.inv(hessian))

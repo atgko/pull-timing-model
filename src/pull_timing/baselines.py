@@ -1,9 +1,10 @@
 """Simple predictions of the starter's next three batters, for the model to beat.
 
 "Pull at 100 pitches" and "pull the third time through" are rules, not predictions. Each becomes
-one by adding a single step to player talent. Every baseline also knows the lineup slot: without
-it, the third time through looks costly partly because it starts with the best hitters. The manager baseline adds a score from pitch count
-and lead, fitted to when managers really pulled.
+one by adding a single step to player talent. Every baseline also knows the lineup slot, the park
+and who is at home: without the slot, the third time through looks costly partly because it starts
+with the best hitters. The manager baseline adds a score from pitch count and lead, fitted to when
+managers really pulled.
 
 Trained on 2015 to 2022 and scored on 2023. Later seasons are held out and never loaded here.
 
@@ -21,7 +22,9 @@ import polars as pl
 from pull_timing import relievers, talent
 from pull_timing.config import data_dir
 from pull_timing.decisions import ORDER_SIZE, WINDOW
+from pull_timing.features import park_factors
 from pull_timing.plays import SIDE, clean_plays, plate_appearances, read_table
+from pull_timing.results import load_results
 
 Array = np.ndarray
 HISTORY_YEAR = 2014
@@ -36,8 +39,13 @@ STARTER_SHRINKAGE, STARTER_DECAY = 300.0, 0.55
 BATTER_SHRINKAGE, BATTER_DECAY = 300.0, 0.7
 
 EXCLUDE = ["flag_opener", "flag_long_absence", "flag_mid_batter_exit", "flag_suspended_exit",
-           "flag_extra_innings"]  # fmt: skip
-TALENT = ["starter_gap", "batter_gap", "pitcher_batting"]
+           "flag_ejected", "flag_extra_innings", "flag_bullpen_day"]  # fmt: skip
+KNOWN = ["starter_gap", "batter_gap", "pitcher_batting", "park", "home_batting"]
+DECISION_COLUMNS = [
+    "season", "date", "gametype", *SIDE, "pa_number", "site", "vis_home", "lp", "inning", "starter",
+    "starter_hand", "pulled", "pitches", "batters_faced", "lead", "bullpen_pitches_2d", "out_woba",
+    "out_kind", *[f"next_{n}{end}" for n in (1, 2, 3) for end in ("", "_bats")], *EXCLUDE,
+]  # fmt: skip
 BASELINES = {
     "talent only": [],
     "100 pitches": ["past_limit"],
@@ -103,14 +111,17 @@ def add_talent(decisions: pl.DataFrame, pitching: pl.DataFrame, batting: pl.Data
     return frame
 
 
-def fit_logistic(design: Array, happened: Array, steps: int = 25) -> Array:
-    """Maximum likelihood by Newton's method."""
+def fit_logistic(design: Array, happened: Array, steps: int = 25,
+                 penalty: Array | float = 0.0) -> Array:  # fmt: skip
+    """Maximum likelihood by Newton's method. penalty pulls each coefficient toward zero."""
+    pull = np.broadcast_to(penalty, design.shape[1])
     beta = np.zeros(design.shape[1])
     for _ in range(steps):
         chance = 1 / (1 + np.exp(-design @ beta))
         weight = chance * (1 - chance)
         change = np.linalg.solve(
-            design.T @ (design * weight[:, None]), design.T @ (happened - chance)
+            design.T @ (design * weight[:, None]) + np.diag(pull),
+            design.T @ (happened - chance) - pull * beta,
         )
         beta = beta + change
         if np.abs(change).max() < 1e-8:
@@ -124,14 +135,26 @@ def manager_design(frame: pl.DataFrame) -> Array:
     )
 
 
-def stack_window(frame: pl.DataFrame, manager: Array) -> pl.DataFrame:
+def stack_window(frame: pl.DataFrame, manager: Array, per_hitter: Sequence[str] = (),
+                 others: Sequence[str] = ()) -> pl.DataFrame:  # fmt: skip
     """One row per decision point per batter ahead that the starter went on to face.
 
     Everything but the result is as expected at the decision: scheduled hitters, and pitch count
     moved on by the starter's own pitches per batter so far. If he is pulled inside the window,
     the batters he did face still count, because dropping them would hide his worst windows.
+    per_hitter names columns stored as next_1_name and so on. others names columns to carry along.
     """
-    stayed = frame.filter(~pl.col("pulled")).sort(*SIDE, "pa_number")
+    ahead = look_ahead(frame.filter(~pl.col("pulled")), manager, per_hitter)
+    return ahead.drop_nulls("actual").select(
+        "season", *SIDE, "pa_number", "starter", "step", "slot", "level", "actual", "starter_gap",
+        "batter_gap", "pitcher_batting", "past_limit", "third_time", "manager_score", "kind",
+        "pitches_then", "home_batting", "park", *per_hitter, *others,
+    )  # fmt: skip
+
+
+def look_ahead(frame: pl.DataFrame, manager: Array, per_hitter: Sequence[str]) -> pl.DataFrame:
+    """Each decision point repeated for the next three hitters, as expected at the decision."""
+    stayed = frame.sort(*SIDE, "pa_number")
     pace = pl.col("pitches") / pl.col("batters_faced")
     steps = []
     for step in range(WINDOW):
@@ -139,7 +162,11 @@ def stack_window(frame: pl.DataFrame, manager: Array) -> pl.DataFrame:
         steps.append(
             stayed.with_columns(
                 pl.col("out_woba").shift(-step).over(*SIDE, "inning").alias("actual"),
+                pl.col("out_kind").shift(-step).over(*SIDE, "inning").alias("kind"),
                 pl.col(f"next_{step + 1}_gap").alias("batter_gap"),
+                *[pl.col(f"next_{step + 1}_{name}").alias(name) for name in per_hitter],
+                pitches.alias("pitches_then"),
+                (pl.col("vis_home") == 1).cast(pl.Float64).alias("home_batting"),
                 pl.col(f"next_{step + 1}_pitcher").alias("pitcher_batting"),
                 (pitches >= PITCH_LIMIT).cast(pl.Float64).alias("past_limit"),
                 (pl.col("batters_faced") + step >= THIRD_TIME).cast(pl.Float64)
@@ -150,14 +177,11 @@ def stack_window(frame: pl.DataFrame, manager: Array) -> pl.DataFrame:
                 pl.lit(step).alias("step"),
             )
         )  # fmt: skip
-    return pl.concat(steps).drop_nulls("actual").select(
-        "season", *SIDE, "pa_number", "starter", "step", "slot", "level", "actual", "starter_gap",
-        "batter_gap", "pitcher_batting", "past_limit", "third_time", "manager_score",
-    )  # fmt: skip
+    return pl.concat(steps)
 
 
 def design_matrix(rows: pl.DataFrame, extra: Sequence[str]) -> Array:
-    columns = [rows[name].to_numpy() for name in (*TALENT, *extra)]
+    columns = [rows[name].to_numpy() for name in (*KNOWN, *extra)]
     slots = np.eye(ORDER_SIZE)[rows["slot"].to_numpy()]  # one intercept per lineup slot
     return np.column_stack([slots, *columns])
 
@@ -183,9 +207,8 @@ def fit_linear(rows: pl.DataFrame, extra: Sequence[str]) -> tuple[Array, Array]:
     return beta, np.sqrt(np.diag(inverse @ (scores.T @ scores) @ inverse))
 
 
-def window_errors(rows: pl.DataFrame, extra: Sequence[str], beta: Array) -> pl.DataFrame:
+def window_errors(rows: pl.DataFrame, predicted: Array) -> pl.DataFrame:
     """Each window's squared error per batter, weighted by batters, with actual and predicted."""
-    predicted = rows["level"].to_numpy() + design_matrix(rows, extra) @ beta
     return (
         rows.with_columns(pl.Series("predicted", predicted))
         .group_by(*SIDE, "pa_number", "starter")
@@ -193,6 +216,10 @@ def window_errors(rows: pl.DataFrame, extra: Sequence[str], beta: Array) -> pl.D
         .sort(*SIDE, "pa_number")
         .with_columns(((pl.col("actual") - pl.col("predicted")) ** 2 / pl.col("n")).alias("error"))
     )
+
+
+def predict_linear(rows: pl.DataFrame, extra: Sequence[str], beta: Array) -> Array:
+    return rows["level"].to_numpy() + design_matrix(rows, extra) @ beta
 
 
 def paired_difference(errors: Array, reference: Array, pitchers: pl.Series) -> tuple[float, float]:
@@ -219,7 +246,7 @@ def compare(train: pl.DataFrame, test: pl.DataFrame) -> pl.DataFrame:
     rows, reference = [], None
     for name, extra in BASELINES.items():
         beta, se = fit_linear(train, extra)
-        windows = window_errors(test, extra, beta)
+        windows = window_errors(test, predict_linear(test, extra, beta))
         errors = windows["error"].to_numpy()
         reference = errors if reference is None else reference
         gain, gain_se = paired_difference(errors, reference, windows["starter"])
@@ -246,11 +273,22 @@ def manager_report(frame: pl.DataFrame, beta: Array) -> dict[str, float]:
     }
 
 
-def load_inputs(root: Path) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
-    years = range(TRAIN_YEARS[0], TUNE_YEAR + 1)
-    history = range(HISTORY_YEAR, TUNE_YEAR + 1)
+def add_park(frame: pl.DataFrame, results: pl.DataFrame) -> pl.DataFrame:
+    """Add wOBA the park usually adds, from earlier seasons. Unknown parks count as average."""
+    parks = park_factors(results, sorted(frame["season"].unique()))
+    return frame.join(parks, on=["season", "site"], how="left").with_columns(
+        pl.col("park").fill_null(0.0)
+    )
+
+
+def load_inputs(root: Path, last: int = TUNE_YEAR
+                ) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:  # fmt: skip
+    years = range(TRAIN_YEARS[0], last + 1)
+    history = range(HISTORY_YEAR, last + 1)
     folder = root / "processed" / "decisions"
-    decisions = pl.concat(pl.read_parquet(folder / f"{year}.parquet") for year in years)
+    decisions = pl.concat(
+        pl.read_parquet(folder / f"{year}.parquet", columns=DECISION_COLUMNS) for year in years
+    )
     pitching = pl.concat(relievers.load_outings(root, year) for year in history)
     batting = pl.concat(load_batting(root, year) for year in history)
     return decisions.filter(pl.col("gametype") == "regular"), pitching, batting
@@ -275,7 +313,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.tune:
         tune_talent(pitching, batting)
         return 0
-    frame = add_talent(decisions, pitching, batting)
+    results = load_results(data_dir(), range(HISTORY_YEAR, TUNE_YEAR + 1))
+    frame = add_park(add_talent(decisions, pitching, batting), results)
     if not args.keep_flagged:
         frame = frame.filter(~pl.any_horizontal(EXCLUDE))
     is_train = pl.col("season").is_between(*TRAIN_YEARS)

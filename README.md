@@ -1,8 +1,8 @@
 # Pull-Timing Model
 
-A model that judges whether MLB managers pull starting pitchers too early or too late, reported as "batters early or late" with an uncertainty range. It starts with the Blue Jays and covers all 30 teams, released as a season-end "Wrapped" style report.
+A model of when MLB managers pull their starting pitchers. It reports which teams pull earlier or later than the average manager would in the same spots, and what that timing cost in expected runs, each with an uncertainty range. It starts with the Blue Jays and covers all 30 teams, released as a season-end "Wrapped" style report.
 
-Status: planning.
+Status: first results are in. Nine of 30 teams differ from the average manager over 2015 to 2025, and the Blue Jays are average ([results](docs/results-2026.md)). The outcome model missed one of its two pass marks ([Gate 1](docs/gate-1.md)).
 
 ## Setup
 
@@ -35,7 +35,7 @@ Requests run one at a time with a pause between them. Finished days are cached, 
 ## Decision-point dataset
 
 ```powershell
-uv run pull-timing-retrosheet   # download the season files, 2014 to 2026
+uv run pull-timing-retrosheet   # download the season files, 2014 to 2026, and the ejections list
 uv run pull-timing-decisions    # build one Parquet file per season, 2015 to 2026
 ```
 
@@ -59,9 +59,45 @@ uv run pull-timing-baselines --tune   # compare talent settings on 2016 to 2022
 
 Needs the decision-point dataset. Held-out seasons are never loaded. Results are in [docs/baselines-2023.md](docs/baselines-2023.md).
 
+## Outcome model
+
+```powershell
+uv run pull-timing-outcome           # fit on 2015 to 2022, score on 2023
+uv run pull-timing-outcome --trial   # test handedness and bullpen state
+uv run pull-timing-hooks             # check the average-manager model, shows no team
+```
+
+Needs the decision points and reliever ratings. Held-out seasons are never loaded. Results are in [docs/outcome-model-2023.md](docs/outcome-model-2023.md).
+
+## Planted-effect test
+
+`uv run pull-timing-planted --cost 0.02 --cap 6` simulates leagues where teams have known pull-timing habits and checks that the pipeline finds them. Both settings are required on purpose. Comparing exits with the average manager finds them. Runs lost to timing is only a rough guide. See [docs/planted-effects.md](docs/planted-effects.md).
+
+## Gate 1 and the league report
+
+```powershell
+uv run pull-timing-gate              # rehearse on 2023
+uv run pull-timing-gate --run-once   # score 2024 and 2025, once only
+uv run pull-timing-report --rehearse # test the report on made-up exits
+uv run pull-timing-report            # every team, refused until Gate 1 has run
+```
+
+The rules are in [docs/freeze.md](docs/freeze.md). Results are saved in `results` inside the data folder.
+
+## Leverage study
+
+```powershell
+uv run pull-timing-feasibility        # how small a gap could the data reveal? Shows no real result
+uv run pull-timing-leverage --planted # check the pipeline finds gaps planted in made-up results
+uv run pull-timing-leverage           # run the study and save every table
+uv run python scripts/leverage_study.py  # rebuild the results, publish the tables and draw the charts
+```
+
+The findings are in [RESULTS.md](docs/leverage-study/RESULTS.md). This is a separate exploratory study: the rules are in [PREREG.md](docs/leverage-study/PREREG.md) and the range-width check is in [FEASIBILITY.md](docs/leverage-study/FEASIBILITY.md).
+
 ## Checking pitch counts
 
-`uv run pull-timing-reconcile 2017` compares every pitcher's pitch count and batters faced between Savant and Retrosheet. It works for 2015 to 2019, using the same file as the reproduction.
+`uv run pull-timing-reconcile 2017` compares every pitcher's pitch count and batters faced between Savant and Retrosheet. It uses the same counts as the decision points and works for any season with Savant data (2017, 2023 and 2026 so far).
 
 ## Data notice
 

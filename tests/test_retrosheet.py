@@ -9,10 +9,10 @@ import pytest
 from pull_timing import retrosheet
 
 
-def archive(year):
+def archive(year, name=None):
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as file:
-        file.writestr(f"{year}plays.csv", "gid,event\n")
+        file.writestr(name or f"{year}plays.csv", "gid,event\n")
     return buffer.getvalue()
 
 
@@ -37,12 +37,19 @@ def test_downloads_each_season_once(serve, tmp_path, capsys):
 
     def handler(request):
         asked.append(request.url.path)
+        if request.url.path == "/ejections.zip":
+            return httpx.Response(200, content=archive(None, "ejections.csv"))
         return httpx.Response(200, content=archive(request.url.path.split("/")[2]))
 
     serve(handler)
     for _ in range(2):
         assert retrosheet.main(["--first", "2015", "--last", "2016"]) == 0
-    assert asked == ["/downloads/2015/2015csvs.zip", "/downloads/2016/2016csvs.zip"]
+    assert asked == [
+        "/downloads/2015/2015csvs.zip",
+        "/downloads/2016/2016csvs.zip",
+        "/ejections.zip",
+    ]
+    assert retrosheet.ejections_file(tmp_path) is not None
     assert retrosheet.season_file(tmp_path, 2016) is not None
 
 

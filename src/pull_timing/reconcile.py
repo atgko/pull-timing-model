@@ -1,10 +1,9 @@
 """Check Savant pitch counts against Retrosheet for every pitcher in a season.
 
-Both sources need a correction first:
-- Retrosheet repeats a plate appearance's pitches when something happens partway through it,
-  such as a stolen base, so adding up the rows counts those pitches twice.
-- Savant lists automatic balls and strikes, such as the four in an intentional walk since 2017,
-  that nobody threw.
+The Retrosheet side uses the same season files and the same counting as the decision points, so
+this checks the pitch counts the model sees. Savant needs two corrections first: it lists
+automatic balls and strikes that nobody threw, and it gives a result to an at-bat cut short by
+the last out on the bases, which is not a batter faced.
 
 Games are paired by the surnames of the pitchers who appeared, because Savant's game IDs do not
 follow playing order in doubleheaders. Pitchers are then matched by side and order of appearance,
@@ -21,7 +20,7 @@ from pathlib import Path
 import polars as pl
 
 from pull_timing.config import SEASONS, data_dir
-from pull_timing.reproduce import CSV
+from pull_timing.plays import SIDE, clean_plays, pitching_lines, read_table
 from pull_timing.savant import cached_file, days_between
 
 RETROSHEET_TO_SAVANT = {
@@ -29,48 +28,50 @@ RETROSHEET_TO_SAVANT = {
     "NYA": "NYY", "NYN": "NYM", "OAK": "ATH", "SDN": "SD", "SFN": "SF", "SLN": "STL", "TBA": "TB",
     "WAS": "WSH",
 }  # fmt: skip
-NOT_THROWN = "[^A-Z]|[ANV]"  # pickoffs and notes, then automatic strikes, no pitch, automatic balls
 AUTOMATIC = ["automatic_ball", "automatic_strike"]
+CUT_SHORT = "truncated_pa"
 APPEARANCE = ["game", "bottom", "order"]
 
 
 def with_order(frame: pl.DataFrame, game: str, sort: str) -> pl.DataFrame:
-    """Total each pitcher's rows and number pitchers by when they entered."""
+    """Total each pitcher's rows and number pitchers by when they entered.
+
+    A pitcher announced but replaced before doing anything appears in Retrosheet only, so
+    pitchers with no pitches and no batters are left out of the numbering.
+    """
     return (
         frame.group_by("date", "home", game, "bottom", "pitcher", "name")
         .agg(pl.col("pitches").sum(), pl.col("batters").sum(), pl.col(sort).min().alias("first"))
+        .filter(pl.col("pitches") + pl.col("batters") > 0)
         .with_columns(
-            pl.col("first").rank("ordinal").over("date", "home", game, "bottom").alias("order")
+            pl.col("first").rank("ordinal").over("date", "home", game, "bottom")
+            .cast(pl.Int64).alias("order")
         )
-    )
+    )  # fmt: skip
 
 
-def retrosheet_counts(source: Path, year: int) -> pl.DataFrame:
-    rows = (
-        pl.scan_csv(source, infer_schema=False, null_values=["NA"])
-        .filter(pl.col("YEAR") == str(year))
-        .select(
-            pl.col("row_idx").cast(pl.Int64),
-            pl.col("GAME_ID").alias("game"),
-            pl.col("DATE").alias("date"),
-            pl.col("GAME_ID").str.slice(0, 3).replace(RETROSHEET_TO_SAVANT).alias("home"),
-            pl.col("INNING").alias("inning"),
-            (pl.col("BAT_HOME_IND") == "1").alias("bottom"),
-            pl.col("PIT_ID").alias("pitcher"),
-            pl.col("PIT_NAME").alias("name"),
-            (pl.col("PA_IND") == "TRUE").alias("finished"),
-            pl.col("PITCH_SEQ_TX").fill_null("").str.replace_all(NOT_THROWN, "").alias("sequence"),
-        )
-        .collect()
-        .sort("row_idx")
+def retrosheet_counts(root: Path, year: int) -> pl.DataFrame:
+    raw = read_table(root, year, "plays")
+    bottom = pl.col("top_bot") == "1"
+    # Savant calls whoever bats last the home team, even when a series is moved to the other park.
+    sides = raw.select(
+        *SIDE, bottom.alias("bottom"),
+        pl.when(bottom).then("batteam").otherwise("pitteam").replace(RETROSHEET_TO_SAVANT)
+        .alias("home"),
+    ).unique()  # fmt: skip
+    plays = clean_plays(raw).filter(pl.col("gametype") == "regular")
+    names = (
+        read_table(root, year, "allplayers")
+        .unique("id")
+        .select(pl.col("id").alias("pitcher"), pl.format("{}, {}", "last", "first").alias("name"))
     )
-    following = pl.col("sequence").shift(-1).over("game", "inning", "bottom")
-    repeated = ~pl.col("finished") & following.str.starts_with(pl.col("sequence")).fill_null(False)
-    counted = rows.with_columns(
-        pl.when(repeated).then(0).otherwise(pl.col("sequence").str.len_chars()).alias("pitches"),
-        pl.col("finished").cast(pl.Int64).alias("batters"),
+    lines = (
+        pitching_lines(plays)
+        .join(sides, on=SIDE)
+        .join(names, on="pitcher", how="left")
+        .with_columns(pl.col("date").dt.to_string("%Y-%m-%d"), pl.col("gid").alias("game"))
     )
-    return with_order(counted, "game", "row_idx")
+    return with_order(lines, "game", "entered")
 
 
 def savant_counts(pitches: pl.DataFrame) -> pl.DataFrame:
@@ -85,7 +86,7 @@ def savant_counts(pitches: pl.DataFrame) -> pl.DataFrame:
         (pl.col("inning_topbot") == "Bot").alias("bottom"),
         pl.col("player_name").alias("name"),
         (~not_thrown).cast(pl.Int64).alias("pitches"),
-        (final_pitch & (result.is_not_null())).cast(pl.Int64).alias("batters"),
+        (final_pitch & (result != CUT_SHORT).fill_null(False)).cast(pl.Int64).alias("batters"),
         (pl.col("at_bat_number") * 100 + pl.col("pitch_number")).alias("position"),
     )
     return with_order(counted, "game_pk", "position")
@@ -134,15 +135,16 @@ def load_savant(year: int) -> pl.DataFrame:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("year", type=int, choices=range(2015, 2020))
+    parser.add_argument("year", type=int, choices=sorted(SEASONS))
     year = parser.parse_args(argv).year
     savant = savant_counts(load_savant(year))
     dates = savant["date"].unique().implode()
-    retrosheet = retrosheet_counts(data_dir() / CSV, year).filter(pl.col("date").is_in(dates))
+    retrosheet = retrosheet_counts(data_dir(), year).filter(pl.col("date").is_in(dates))
     table = compare(savant, retrosheet)
     matched = table.drop_nulls(["pitches", "pitches_retro"])
     gap = (matched["pitches"] - matched["pitches_retro"].cast(pl.Int64)).abs()
-    print(f"{year}: {savant['date'].n_unique()} days with games")
+    print(f"{year}: {savant['date'].n_unique()} days, {savant['game_pk'].n_unique():,} games in "
+          f"Savant, {retrosheet['game'].n_unique():,} in Retrosheet")  # fmt: skip
     print(f"appearances matched: {matched.height:,} of {table.height:,}")
     print(f"same pitch count: {(gap == 0).mean():.2%}, within 1: {(gap <= 1).mean():.2%}, "
           f"largest gap: {gap.max()}")  # fmt: skip
