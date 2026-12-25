@@ -1,6 +1,6 @@
 # TODO
 
-What's next on the model, in order. Last updated 2026-12-23.
+What's next on the model, in order. Last updated 2026-12-24.
 
 - Website tasks: `Portfolio Site Backlog.md` in the Obsidian vault
 - What happened and why: `Dev Log/` in the vault
@@ -24,7 +24,8 @@ Nine of 30 teams stand out over 2015 to 2025. The Rays and Dodgers are quickest,
 ## Needs your review
 
 - [ ] **1. LinkedIn post:** [draft](docs/linkedin-post.md) and [chart](docs/images/league-chart.png). Make it sound like you.
-- [ ] **2. Merge and publish the repo?** Work is on `feat/outcome-model`, not pushed.
+- [x] **2a. Merge the work into `main`.** Done 2026-12-24, with the [leverage study](docs/leverage-study/RESULTS.md).
+- [ ] **2b. Make the repo public?** It is still private.
 
 ## Pick up here
 
